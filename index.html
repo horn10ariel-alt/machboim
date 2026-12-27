@@ -65,10 +65,12 @@ summary:after{content:"▾";margin-inline-start:auto;opacity:.6}
 #fabs{position:absolute;z-index:500;inset-inline-end:10px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);display:flex;flex-direction:column;gap:10px}
 #fabs button{width:50px;min-height:50px;padding:0;border-radius:50%;font-size:22px}
 #sheet{position:relative;z-index:600;background:var(--panel);border-radius:26px 26px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.35);padding:0 16px max(14px,env(safe-area-inset-bottom));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-#grab{display:block;width:100%;min-height:26px;padding:0;background:none;border-radius:0}
-#grab:before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:8px auto}
+#game.full #sheetIn{display:none}
+#game.full #sheet{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+#sheet.drag{transition:none}#sheet{transition:transform .2s;touch-action:pan-y}
+#grab{display:block;width:100%;min-height:40px;touch-action:none;padding:0;background:none;border-radius:0}
+#grab:before{content:"";display:block;width:56px;height:6px;border-radius:3px;background:rgba(255,255,255,.45);margin:12px auto 10px}
 #sheetIn{max-height:48vh;overflow:auto;padding-bottom:2px}
-#sheet.min #sheetIn{max-height:64px;overflow:hidden}
 #sheet h2{font-size:24px;margin:0;line-height:1.15}
 .mut{color:var(--mut);font-size:15px}
 .hero{display:flex;align-items:center;gap:12px;margin:0 0 12px}
@@ -417,6 +419,8 @@ function initMap(){
   sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' });
   (ls.get('hns_sat') === '1' ? sat : street).addTo(map);
   map.on('dragstart', () => follow = false);
+  // Keep the map sized to the space the panel leaves, and keep me in the middle of what is visible.
+  if (window.ResizeObserver) new ResizeObserver(() => { map.invalidateSize(); if (follow && pos) map.setView([pos.lat, pos.lng], map.getZoom(), { animate: false }); }).observe($('map'));
   map.on('rotate', () => { const b = map.getBearing ? map.getBearing() : 0; const n = ((b + 180) % 360 + 360) % 360 - 180; $('btnNorth').classList.toggle('hide', Math.abs(n) < 3); });
   map.on('click', e => {
     if (amHost() && S.phase === 'lobby') { S.area = { lat: e.latlng.lat, lng: e.latlng.lng, r: S.area?.r || 250 }; publishState(); }
@@ -506,7 +510,7 @@ function onState(){
     if (lastSeenPhase === 'hide' && S.phase === 'seek') { buzz([400, 100, 400]); beep(660, .3); toast(myRole() === 'seeker' ? 'יוצאים לחפש!' : 'המחפשים יצאו!'); }
     if (S.phase === 'end' && lastSeenPhase) { buzz([300, 100, 300, 100, 600]); beep(784, .2); setTimeout(() => beep(1047, .35), 220); }
     if (S.phase === 'lobby') wasFound = false;
-    if (lastSeenPhase) $('sheet').classList.remove('min');
+    if (lastSeenPhase) { if ($('game').classList.contains('full')) setFull(false); }
     lastSeenPhase = S.phase;
   }
   const pg = S.pings && Object.values(S.pings).reduce((m, g) => Math.max(m, g.t), 0);
@@ -635,7 +639,32 @@ function render(){
 }
 
 /* ---------- sheet events (delegated so re-rendering never loses handlers) ---------- */
-$('grab').onclick = () => $('sheet').classList.toggle('min');
+function setFull(on){
+  $('game').classList.toggle('full', on);
+  setTimeout(() => map && map.invalidateSize(), 60);
+}
+// Drag the panel down to see the whole map, drag it up to bring it back (a tap on the bar also works).
+{
+  const sh = $('sheet'), inn = $('sheetIn'); let y0 = null, dy = 0, drag = false;
+  sh.addEventListener('touchstart', e => {
+    const onBar = e.target.closest('#grab');
+    if (!onBar && (inn.scrollTop > 0 || e.target.closest('button,a,input'))) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; drag = !!onBar;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return; dy = e.touches[0].clientY - y0;
+    if (!drag && dy > 12 && inn.scrollTop <= 0) drag = true;
+    if (!drag) return;
+    if (e.cancelable) e.preventDefault();
+    sh.classList.add('drag'); sh.style.transform = 'translateY(' + Math.max(-40, dy) + 'px)';
+  }, { passive: false });
+  sh.addEventListener('touchend', () => {
+    if (y0 == null) return; y0 = null; sh.classList.remove('drag'); sh.style.transform = '';
+    if (!drag) return; drag = false;
+    if (dy > 50) setFull(true); else if (dy < -30) setFull(false);
+  });
+  $('grab').addEventListener('click', () => { if (Math.abs(dy) < 8) setFull(!$('game').classList.contains('full')); });
+}
 $('sheet').addEventListener('click', e => {
   const b = e.target.closest('button,a'); if (!b || b.id === 'grab') return;
   const d = b.dataset;
