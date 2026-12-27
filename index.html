@@ -79,6 +79,7 @@ summary:after{content:"▾";margin-inline-start:auto;opacity:.6}
 .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .stats span{background:var(--soft);border-radius:12px;padding:7px 12px;font-size:15px;font-weight:500}
 .stats b{font-weight:800}
+.arr{display:inline-block;color:var(--ping);font-size:18px;line-height:1}
 .codebar{display:flex;gap:8px;align-items:stretch;margin:0 0 12px}
 .codebar .cd{flex:1;background:var(--soft);border-radius:var(--r);display:flex;flex-direction:column;justify-content:center;padding:6px 14px;min-height:58px}
 .codebar .cd small{color:var(--mut);font-size:13px}
@@ -336,7 +337,7 @@ function newState(){
     cfg: { hide: 120, seek: 900, ping: 90, fuzz: 60, join: true, see: true, hot: true, shrink: false, powers: true }, pings: {}, used: {}, score: {}, hideEnd: 0, seekEnd: 0, nextPing: 0, start: 0, winner: null };
 }
 function hostAdopt(m){
-  if (m.left) { if (S.players[m.id] && S.phase === 'lobby') { delete S.players[m.id]; publishState(); } return; }
+  if (m.left) { if (S.players[m.id]) { delete S.players[m.id]; if (S.pings) delete S.pings[m.id]; publishState(); } return; }
   const p = S.players[m.id];
   if (!p) { S.players[m.id] = { name: m.name, role: S.phase === 'lobby' ? 'hider' : 'seeker' }; publishState(); toast(m.name + ' הצטרף'); }
   else if (p.name !== m.name) { p.name = m.name; publishState(); }
@@ -347,7 +348,7 @@ function hostAction(a){
     p.found = true; p.foundAt = Date.now() - S.seekStart; p.foundBy = a.by; p.oob = false; delete S.pings[a.target]; delete S.pings['d_' + a.target];
     publishState(); hostTick();
   }
-  if (a.type === 'leave' && p && S.phase === 'lobby') { delete S.players[a.target]; publishState(); }
+  if (a.type === 'leave' && p) { delete S.players[a.target]; delete S.pings[a.target]; publishState(); hostTick(); }
   S.used = S.used || {};
   const by = S.players[a.by];
   if (a.type === 'radar' && S.phase === 'seek' && S.cfg.powers && by && !S.used['r' + a.by]) {
@@ -361,7 +362,7 @@ function hostAction(a){
     if (spot) { S.pings['d_' + a.by] = { ...spot, r: S.cfg.fuzz, t: Date.now(), of: a.by }; publishState(); }
   }
 }
-function posOf(id){ if (id === ME.id) return pos; const p = peers[id]; return p && p.lat != null ? p : null; }
+function posOf(id){ if (id === ME.id) return pos; const p = peers[id]; return p && p.lat != null && Date.now() - p.rt < 20000 ? p : null; }
 function hostTick(force){
   if (!amHost()) return;
   const now = Date.now(); let ch = false;
@@ -444,7 +445,7 @@ function drawPeers(){
   for (const id in peerM) if (!peers[id] || !S.players[id]) { map.removeLayer(peerM[id]); delete peerM[id]; }
   for (const id in peers) {
     const q = peers[id], p = S.players[id];
-    if (!p || q.lat == null || now - q.rt > 60000) { if (peerM[id]) { map.removeLayer(peerM[id]); delete peerM[id]; } continue; }
+    if (!p || q.lat == null || now - q.rt > 20000) { if (peerM[id]) { map.removeLayer(peerM[id]); delete peerM[id]; } continue; }
     const show = visibleFor(id, p);
     const cls = p.oob && S.phase === 'seek' ? 'o' : p.found ? 'f' : p.role === 'seeker' ? 's' : 'h';
     if (!show) { if (peerM[id]) { map.removeLayer(peerM[id]); delete peerM[id]; } continue; }
@@ -495,7 +496,7 @@ const inApp = !!window.App;
 const inviteUrl = () => (inApp ? WEB : location.origin + location.pathname) + '#' + code;
 const inviteText = () => 'בואו לשחק מחבואים על המפה! קוד החדר: ' + code + '\n' + inviteUrl();
 
-let lastSheet = '', lastSet = '', sure = null, sureUntil = 0, setOpen = false;
+let lastHost = null, lastDanger = 0, lastSheet = '', lastSet = '', sure = null, sureUntil = 0, setOpen = false;
 const sureTxt = (id, t) => sure === id && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : t;
 function setSheet(html){ if (html !== lastSheet) { $('sheetIn').innerHTML = html; lastSheet = html; } }
 function onState(){
@@ -510,6 +511,8 @@ function onState(){
   }
   const pg = S.pings && Object.values(S.pings).reduce((m, g) => Math.max(m, g.t), 0);
   if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); beep(880, .15); toast(S.radar && S.radar.t === pg ? '📡 ' + S.radar.by + ' הפעיל מכ״ם!' : myRole() === 'seeker' ? '🟠 אות חדש!' : '🟠 המחפשים רואים עיגול שלך'); } lastPingT = pg; }
+  if (S.host === ME.id && lastHost && lastHost !== ME.id) toast('👑 אתה המארח עכשיו');
+  lastHost = S.host;
   const me = S.players[ME.id];
   if (me?.found && !wasFound) { wasFound = true; buzz([500, 100, 500]); toast(S.cfg.join ? 'נמצאת! עכשיו אתה מחפש' : 'נמצאת!'); }
   drawArea(); drawPings(); drawPeers(); render();
@@ -550,6 +553,13 @@ function scoreHTML(){
   const sc = S.score || {}, ids = Object.keys(sc).filter(id => S.players[id]).sort((a, b) => sc[b] - sc[a]);
   if (!ids.length) return '';
   return '<div class="sec">🏆 נקודות</div><ul class="plist">' + ids.map((id, i) => '<li><span class="av ' + (i === 0 ? 'o' : '') + '">' + (i + 1) + '</span><span class="nm">' + esc(S.players[id].name) + '</span><b style="font-size:22px;padding:0 8px">' + sc[id] + '</b></li>').join('') + '</ul>';
+}
+// Arrow pointing on screen from me to a spot (works when the map is rotated).
+function arrowTo(g){
+  if (!map || !pos) return '📍';
+  const a = map.latLngToContainerPoint([pos.lat, pos.lng]), b = map.latLngToContainerPoint([g.lat, g.lng]);
+  const deg = Math.round(Math.atan2(b.x - a.x, a.y - b.y) * 180 / Math.PI / 10) * 10;
+  return '<b class="arr" style="transform:rotate(' + deg + 'deg)">⬆</b>';
 }
 const hero = (ic, cls, title, sub, big) => '<div class="hero"><div class="ic ' + cls + '">' + ic + '</div><div><h2>' + title + '</h2>' + (sub ? '<div class="mut">' + sub + '</div>' : '') + '</div>' + (big ? '<div class="big">' + big + '</div>' : '') + '</div>';
 function render(){
@@ -602,15 +612,15 @@ function render(){
           meter = '<div class="meter"><b style="color:' + c + '">' + w + '</b><div class="bar"><i style="width:' + Math.max(6, Math.min(100, 100 - d / 3)) + '%"></i></div></div>';
         }
       }
-      let nearPing = ''; if (pos) { let d = Infinity; for (const k in S.pings) { const g = S.pings[k], p = S.players[g.of || k]; if (p && !p.found) d = Math.min(d, dist(pos, g)); } if (d < Infinity) nearPing = '<span>📍 עיגול קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; }
+      let nearPing = ''; if (pos) { let d = Infinity, best = null; for (const k in S.pings) { const g = S.pings[k], p = S.players[g.of || k]; if (p && !p.found) { const x = dist(pos, g); if (x < d) { d = x; best = g; } } } if (best) nearPing = '<span>' + arrowTo(best) + ' עיגול קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; }
       const radar = !S.cfg.powers ? '' : S.used?.['r' + ME.id] ? '<p class="used">📡 השתמשת במכ״ם</p>' : '<button class="power" data-act="radar"><i>📡</i><span>' + (sure === 'radar' && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : 'מכ״ם') + '<small>אות עכשיו. פעם אחת</small></span></button>';
       h = hero('🔎', 's', 'חפש!', 'נשארו ' + left + ' מתחבאים') + '<div class="stats">' + nextPing + nearPing + shrink + '</div>' + meter + radar +
         '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="av ' + roleOf(p) + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + '</span>' + (p.found ? roleTag(p) : (p.oob ? roleTag(p) : '') + '<button class="red" data-found="' + id + '">' + sureTxt(id, '✋ מצאתי') + '</button>') + '</li>').join('') + '</ul>';
     } else {
-      let near = '';
-      if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<span>🔎 מחפש קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; }
+      let near = '', danger = false;
+      if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<span>🔎 מחפש קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; if (d < 30) { near += ''; danger = true; if (now - lastDanger > 6000) { lastDanger = now; buzz([80, 60, 80]); } } }
       const decoy = !S.cfg.powers ? '' : S.used?.['d' + ME.id] ? '<p class="used">🎭 השתמשת בפיתיון</p>' : '<button class="power" data-act="decoy"><i>🎭</i><span>' + (sure === 'decoy' && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : 'פיתיון') + '<small>אות מזויף במקום אחר. פעם אחת</small></span></button>';
-      h = hero('🙈', 'h', 'אל תיתפס!', 'נשארו ' + left + ' מתחבאים') + (inside(pos) ? '' : '<div class="warn">⚠️ אתה מחוץ לאזור! עוד רגע יראו אותך</div>') +
+      h = hero('🙈', 'h', 'אל תיתפס!', 'נשארו ' + left + ' מתחבאים') + (inside(pos) ? '' : '<div class="warn">⚠️ אתה מחוץ לאזור! עוד רגע יראו אותך</div>') + (danger ? '<div class="warn" style="background:#ff7a2f">🚨 מחפש ממש קרוב! אל תזוז</div>' : '') +
         '<div class="stats">' + nextPing + near + shrink + '</div>' + decoy +
         '<button class="ghost w" data-found="' + ME.id + '" style="color:#ff8a9b">' + sureTxt(ME.id, 'מצאו אותי') + '</button>';
     }
@@ -690,9 +700,18 @@ $('btnClose').onclick = () => $('menu').classList.add('hide');
 $('menu').onclick = e => { if (e.target.id === 'menu') $('menu').classList.add('hide'); };
 $('btnShare2').onclick = share;
 async function leaveRoom(){
-  try { await pub('/a', { type: 'leave', target: ME.id }); await pub('/p/' + ME.id, { id: ME.id, name: ME.name, left: true, t: Date.now() }); } catch(e){}
-  ls.del('hns_room'); try { client && client.end(true); } catch(e){}
-  setTimeout(() => { history.replaceState(null, '', location.pathname); location.reload(); }, 300);
+  try {
+    if (S && amHost()) {
+      // Hand the room to another player right away, so nobody is left waiting for a host.
+      delete S.players[ME.id];
+      const next = Object.keys(S.players).filter(id => peers[id] && Date.now() - peers[id].rt < 15000).sort()[0];
+      if (next) { S.host = next; S.rev++; await pub('/s', S, true); }
+    } else await pub('/a', { type: 'leave', target: ME.id });
+    await pub('/p/' + ME.id, { id: ME.id, name: ME.name, left: true, t: Date.now() });
+  } catch(e){}
+  ls.del('hns_room'); code = null;
+  setTimeout(() => { try { client && client.end(false); } catch(e){} }, 400);
+  setTimeout(() => { history.replaceState(null, '', location.pathname + location.search); location.reload(); }, 900);
 }
 $('btnLeave').onclick = () => {
   const b = $('btnLeave'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'בטוח? לחץ שוב'; return; }
