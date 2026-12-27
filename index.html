@@ -51,7 +51,7 @@ h1{font-size:40px;line-height:1.05;margin:10px 0 6px;text-align:center;font-weig
 #phase{flex:1;justify-content:center;font-size:17px}
 #timer{font-variant-numeric:tabular-nums}
 #btnMenu{width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--brand);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-#fabs{position:absolute;z-index:500;inset-inline-start:10px;display:flex;flex-direction:column;gap:8px}
+#fabs{position:absolute;z-index:500;inset-inline-end:10px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:flex;flex-direction:column;gap:8px}
 #fabs button{width:48px;padding:0;border-radius:50%;background:var(--sheet);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:20px}
 #sheet{position:relative;z-index:600;background:var(--sheet);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);padding:14px 16px max(16px,env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
 #sheet h2{font-size:22px;margin:0 0 4px;line-height:1.15}
@@ -157,6 +157,9 @@ a.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;
   <div id="fabs">
     <button id="btnMe" aria-label="מרכז אותי">◎</button>
     <button id="btnArea" aria-label="הצג את כל האזור">⬚</button>
+    <button id="btnNorth" aria-label="צפון למעלה">🧭</button>
+    <button id="btnSat" aria-label="מפת לוויין">🛰</button>
+    <button id="btnMute" aria-label="צלילים">🔊</button>
   </div>
   <div id="sheet"></div>
 </section>
@@ -181,6 +184,7 @@ a.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;
 <div id="toast" class="hide"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate.js"></script>
 <script src="https://unpkg.com/mqtt@5.14.1/dist/mqtt.min.js"></script>
 <script>
 {
@@ -196,6 +200,9 @@ const mkCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 
 const fmt = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const dist = (a, b) => { const R = 6371000, r = Math.PI / 180; const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const x = Math.sin(dLa/2)**2 + Math.cos(a.lat*r) * Math.cos(b.lat*r) * Math.sin(dLo/2)**2; return 2 * R * Math.asin(Math.sqrt(x)); };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(e){} };
+let actx = null;
+addEventListener('pointerdown', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){} }, { capture: true });
+function beep(f, len){ try { if (!actx || ls.get('hns_mute') === '1') return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.25, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + len); } catch(e){} }
 
 const ME = { id: ls.get('hns_id') || rid(10), name: ls.get('hns_name') || '' };
 ls.set('hns_id', ME.id);
@@ -238,7 +245,7 @@ function connect(){
   });
 }
 let netTxt = '';
-function netStatus(t){ netTxt = t; $('net').textContent = 'חיבור: ' + t; if (t !== 'מחובר' && S) toast(t); }
+function netStatus(t){ netTxt = t; const ph = document.getElementById('phase'); if (ph) ph.style.outline = t === 'מחובר' ? '' : '3px solid #e5383b'; $('net').textContent = 'חיבור: ' + t; if (t !== 'מחובר' && S) toast(t); }
 async function pub(sub, obj, retain){ if (!client || !client.connected) return; client.publish(T + sub, await enc(obj), { qos: 0, retain: !!retain }); }
 
 async function onMsg(topic, payload){
@@ -264,10 +271,19 @@ function sendPresence(force){
 
 /* ---------- host logic ---------- */
 const amHost = () => S && S.host === ME.id;
+// The play area can shrink during the seek phase (down to 40% at the end).
+function areaR(now){
+  if (!S?.area) return 0;
+  if (!S.cfg.shrink || S.phase !== 'seek' || !S.seekStart) return S.area.r;
+  const k = Math.min(1, Math.max(0, ((now || Date.now()) - S.seekStart) / (S.seekEnd - S.seekStart)));
+  return Math.round(S.area.r * (1 - 0.6 * k));
+}
+function inside(q, slack){ return !S?.area || !q || dist(q, S.area) <= areaR() + (slack || 0); }
+function pingAround(q, r){ const a = Math.random() * 2 * Math.PI, d = Math.sqrt(Math.random()) * r * 0.85; return { lat: q.lat + d * Math.cos(a) / 111320, lng: q.lng + d * Math.sin(a) / (111320 * Math.cos(q.lat * Math.PI / 180)) }; }
 function publishState(){ S.rev++; S.host = ME.id; lastStatePub = Date.now(); pub('/s', S, true); onState(); }
 function newState(){
   return { v: 1, rev: 0, host: ME.id, phase: 'lobby', players: { [ME.id]: { name: ME.name, role: 'seeker' } }, area: null,
-    cfg: { hide: 120, seek: 900, ping: 90, fuzz: 60, join: true, see: true, hot: true }, pings: {}, hideEnd: 0, seekEnd: 0, nextPing: 0, start: 0, winner: null };
+    cfg: { hide: 120, seek: 900, ping: 90, fuzz: 60, join: true, see: true, hot: true, shrink: false, powers: true }, pings: {}, used: {}, score: {}, hideEnd: 0, seekEnd: 0, nextPing: 0, start: 0, winner: null };
 }
 function hostAdopt(m){
   if (m.left) { if (S.players[m.id] && S.phase === 'lobby') { delete S.players[m.id]; publishState(); } return; }
@@ -278,13 +294,25 @@ function hostAdopt(m){
 function hostAction(a){
   const p = S.players[a.target];
   if (a.type === 'found' && S.phase === 'seek' && p && p.role === 'hider' && !p.found) {
-    p.found = true; p.foundAt = Date.now() - S.seekStart; p.foundBy = a.by; p.oob = false; delete S.pings[a.target];
+    p.found = true; p.foundAt = Date.now() - S.seekStart; p.foundBy = a.by; p.oob = false; delete S.pings[a.target]; delete S.pings['d_' + a.target];
     publishState(); hostTick();
   }
   if (a.type === 'leave' && p && S.phase === 'lobby') { delete S.players[a.target]; publishState(); }
+  S.used = S.used || {};
+  const by = S.players[a.by];
+  if (a.type === 'radar' && S.phase === 'seek' && S.cfg.powers && by && !S.used['r' + a.by]) {
+    S.used['r' + a.by] = 1; S.nextPing = Date.now(); S.radarBy = by.name; hostTick(true);
+  }
+  if (a.type === 'decoy' && S.phase === 'seek' && S.cfg.powers && by && by.role === 'hider' && !by.found && !S.used['d' + a.by] && S.area) {
+    S.used['d' + a.by] = 1;
+    // A fake signal somewhere else in the area, 80m+ away from the real hider.
+    let spot = null;
+    for (let i = 0; i < 30 && !spot; i++) { const c = pingAround(S.area, areaR() / 0.85); const q = posOf(a.by); if (!q || dist(c, q) > 80) spot = c; }
+    if (spot) { S.pings['d_' + a.by] = { ...spot, r: S.cfg.fuzz, t: Date.now(), of: a.by }; publishState(); }
+  }
 }
 function posOf(id){ if (id === ME.id) return pos; const p = peers[id]; return p && p.lat != null ? p : null; }
-function hostTick(){
+function hostTick(force){
   if (!amHost()) return;
   const now = Date.now(); let ch = false;
   const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
@@ -293,24 +321,33 @@ function hostTick(){
   }
   if (S.phase === 'seek') {
     if (now >= S.nextPing) {
+      const radar = S.radarBy; S.radarBy = null;
+      if (!radar) for (const k in S.pings) if (k.startsWith('d_')) delete S.pings[k];
       for (const [id, p] of hiders) {
         if (p.found) continue; const q = posOf(id); if (!q) continue;
-        const a = Math.random() * 2 * Math.PI, d = Math.sqrt(Math.random()) * S.cfg.fuzz * 0.85;
-        S.pings[id] = { lat: q.lat + d * Math.cos(a) / 111320, lng: q.lng + d * Math.sin(a) / (111320 * Math.cos(q.lat * Math.PI / 180)), r: S.cfg.fuzz, t: now };
+        S.pings[id] = { ...pingAround(q, S.cfg.fuzz), r: S.cfg.fuzz, t: now, of: id };
       }
-      S.nextPing = now + S.cfg.ping * 1000; ch = true;
+      if (radar) S.radar = { by: radar, t: now };
+      else S.nextPing = now + S.cfg.ping * 1000;
+      ch = true;
     }
     if (S.area) for (const [id, p] of hiders) {
       if (p.found) continue; const q = posOf(id); if (!q) continue;
-      const out = dist(q, S.area) > S.area.r + Math.min(30, (q.acc || 0) * 0.5);
+      const out = !inside(q, Math.min(30, (q.acc || 0) * 0.5));
       if (out) { p.oobT = p.oobT || now; if (!p.oob && now - p.oobT > 10000) { p.oob = true; ch = true; } }
       else { if (p.oobT) p.oobT = 0; if (p.oob) { p.oob = false; ch = true; } }
     }
     const left = hiders.filter(([, p]) => !p.found).length;
     if (!left) { S.phase = 'end'; S.winner = 'seekers'; ch = true; }
     else if (now >= S.seekEnd) { S.phase = 'end'; S.winner = 'hiders'; ch = true; }
+    if (S.phase === 'end') {
+      // Points: a hider who is never found gets 3, finding someone gets 2, everyone on a winning seeker team gets 1.
+      const sc = S.score = S.score || {}, add = (id, n) => { sc[id] = (sc[id] || 0) + n; };
+      for (const [id, p] of hiders) { if (!p.found) add(id, 3); else if (p.foundBy && p.foundBy !== id && S.players[p.foundBy]) add(p.foundBy, 2); }
+      if (S.winner === 'seekers') for (const id in S.players) if (S.players[id].role === 'seeker') add(id, 1);
+    }
   }
-  if (ch || now - lastStatePub > 15000) publishState();
+  if (ch || force || now - lastStatePub > 15000) publishState();
 }
 function hostTakeover(){
   if (!S || amHost() || !gotState) return;
@@ -321,11 +358,13 @@ function hostTakeover(){
 }
 
 /* ---------- map ---------- */
-let map, areaC, meM, accC, peerM = {}, pingC = {}, follow = true, tapToSet = false;
+let street, sat, map, areaC, meM, accC, peerM = {}, pingC = {}, follow = true, tapToSet = false;
 function initMap(){
   if (map) return;
-  map = L.map('map', { zoomControl: false, attributionControl: true }).setView([31.95, 34.85], 13);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  map = L.map('map', { zoomControl: false, attributionControl: true, rotate: true, touchRotate: true, bearing: 0, rotateControl: false }).setView([31.95, 34.85], 13);
+  street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
+  sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' });
+  (ls.get('hns_sat') === '1' ? sat : street).addTo(map);
   map.on('dragstart', () => follow = false);
   map.on('click', e => {
     if (amHost() && S.phase === 'lobby') { S.area = { lat: e.latlng.lat, lng: e.latlng.lng, r: S.area?.r || 250 }; publishState(); }
@@ -368,7 +407,7 @@ function drawArea(){
   if (!S?.area) { if (areaC) { map.removeLayer(areaC); areaC = null; } return; }
   const ll = [S.area.lat, S.area.lng];
   if (!areaC) areaC = L.circle(ll, { radius: S.area.r, color: '#ff6b2c', weight: 3, dashArray: '8 8', fillColor: '#ff6b2c', fillOpacity: .06, interactive: false }).addTo(map);
-  areaC.setLatLng(ll).setRadius(S.area.r);
+  areaC.setLatLng(ll).setRadius(areaR());
 }
 function drawPings(){
   if (!map) return;
@@ -376,7 +415,7 @@ function drawPings(){
   for (const id in pingC) if (!show || !S.pings[id]) { map.removeLayer(pingC[id]); delete pingC[id]; }
   if (!show) return;
   for (const id in S.pings) {
-    const g = S.pings[id], p = S.players[id]; if (!p || p.found) continue;
+    const g = S.pings[id], p = S.players[g.of || id]; if (!p || p.found) { if (pingC[id]) { map.removeLayer(pingC[id]); delete pingC[id]; } continue; }
     if (!pingC[id]) pingC[id] = L.circle([g.lat, g.lng], { radius: g.r, color: '#ff9f1c', weight: 2, fillColor: '#ff9f1c', fillOpacity: .25 }).addTo(map).bindTooltip(esc(p.name), { permanent: true, direction: 'center', className: '' });
     pingC[id].setLatLng([g.lat, g.lng]).setRadius(g.r);
   }
@@ -412,14 +451,14 @@ function onState(){
   if (!S) return;
   if (!S.players[ME.id] && S.phase !== 'lobby' && !amHost()) { /* late joiner: host will add */ }
   if (lastSeenPhase !== S.phase) {
-    if (lastSeenPhase && S.phase === 'hide') { buzz([200, 100, 200]); toast(myRole() === 'seeker' ? 'ספור! אל תציץ' : 'רוץ להתחבא!'); }
-    if (lastSeenPhase === 'hide' && S.phase === 'seek') { buzz([400, 100, 400]); toast(myRole() === 'seeker' ? 'יוצאים לחפש!' : 'המחפשים יצאו!'); }
-    if (S.phase === 'end' && lastSeenPhase) { buzz([300, 100, 300, 100, 600]); }
+    if (lastSeenPhase && S.phase === 'hide') { buzz([200, 100, 200]); beep(523, .2); toast(myRole() === 'seeker' ? 'ספור! אל תציץ' : 'רוץ להתחבא!'); }
+    if (lastSeenPhase === 'hide' && S.phase === 'seek') { buzz([400, 100, 400]); beep(660, .3); toast(myRole() === 'seeker' ? 'יוצאים לחפש!' : 'המחפשים יצאו!'); }
+    if (S.phase === 'end' && lastSeenPhase) { buzz([300, 100, 300, 100, 600]); beep(784, .2); setTimeout(() => beep(1047, .35), 220); }
     if (S.phase === 'lobby') wasFound = false;
     lastSeenPhase = S.phase;
   }
   const pg = S.pings && Object.values(S.pings).reduce((m, g) => Math.max(m, g.t), 0);
-  if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); toast(myRole() === 'seeker' ? 'אות חדש מהמתחבאים!' : 'המיקום שלך נחשף כעיגול למחפשים'); } lastPingT = pg; }
+  if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); beep(880, .15); toast(S.radar && S.radar.t === pg ? '📡 ' + S.radar.by + ' הפעיל מכ״ם! ' + (myRole() === 'seeker' ? 'אות חדש' : 'המיקום שלך נחשף כעיגול') : myRole() === 'seeker' ? 'אות חדש מהמתחבאים!' : 'המיקום שלך נחשף כעיגול למחפשים'); } lastPingT = pg; }
   const me = S.players[ME.id];
   if (me?.found && !wasFound) { wasFound = true; buzz([500, 100, 500]); toast(S.cfg.join ? 'נמצאת! עכשיו אתה מחפש' : 'נמצאת!'); }
   drawArea(); drawPings(); drawPeers(); render();
@@ -437,6 +476,8 @@ function settingsHTML(){
     '<label class="chk full"><input type="checkbox" id="sJoin"' + (c.join ? ' checked' : '') + '>מי שנמצא מצטרף למחפשים</label>' +
     '<label class="chk full"><input type="checkbox" id="sSee"' + (c.see ? ' checked' : '') + '>מתחבאים רואים את המחפשים על המפה</label>' +
     '<label class="chk full"><input type="checkbox" id="sHot"' + (c.hot ? ' checked' : '') + '>מד חם-קר למחפשים</label>' +
+    '<label class="chk full"><input type="checkbox" id="sShrink"' + (c.shrink ? ' checked' : '') + '>האזור מתכווץ לאורך החיפוש</label>' +
+    '<label class="chk full"><input type="checkbox" id="sPowers"' + (c.powers ? ' checked' : '') + '>כוחות: מכ״ם למחפש, פיתיון למתחבא (פעם אחת)</label>' +
     '</div>';
 }
 function playerList(withControls){
@@ -448,8 +489,13 @@ function playerList(withControls){
   }).join('') + '</ul>';
 }
 
+function scoreHTML(){
+  const sc = S.score || {}, ids = Object.keys(sc).filter(id => S.players[id]).sort((a, b) => sc[b] - sc[a]);
+  if (!ids.length) return '';
+  return '<p style="margin:12px 0 4px"><b>טבלת נקודות</b></p><ul class="plist">' + ids.map((id, i) => '<li><span class="nm">' + (i === 0 ? '🏆 ' : '') + esc(S.players[id].name) + '</span><b>' + sc[id] + '</b></li>').join('') + '</ul>';
+}
 function render(){
-  if (!S) { setSheet('<h2>מתחבר לחדר ' + esc(code) + '…</h2><p class="muted">' + (Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק שהקוד נכון ושהמארח עדיין במשחק.' : 'רגע…') + '</p>'); return; }
+  if (!S) { setSheet('<h2>מתחבר לחדר ' + esc(code) + '…</h2><p class="muted">' + (Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק שהקוד נכון ושהמארח עדיין במשחק.' : 'רגע…') + '</p><button data-act="exit" style="width:100%">יציאה</button>'); return; }
   const now = Date.now(), me = S.players[ME.id], role = myRole();
   // top bar
   const ph = { lobby: 'לובי', hide: 'מתחבאים', seek: 'מחפשים', end: 'סוף המשחק' }[S.phase];
@@ -475,13 +521,13 @@ function render(){
         (pos ? '<button data-act="areaHere" style="width:100%">מרכז האזור = איפה שאני עומד</button>' : '') +
         settingsHTML() +
         '<div class="row" style="align-items:center"><b>שחקנים (' + Object.keys(S.players).length + ')</b><button data-act="rand" style="flex:0 1 auto">בחר מחפש באקראי</button></div>' + playerList(true) +
-        '<button class="main" data-act="start" style="width:100%"' + (why ? ' disabled' : '') + '>התחל משחק!</button>' + (why ? '<p class="muted" style="text-align:center">' + why + '</p>' : '');
+        '<button class="main" data-act="start" style="width:100%"' + (why ? ' disabled' : '') + '>התחל משחק!</button>' + (why ? '<p class="muted" style="text-align:center">' + why + '</p>' : '') + scoreHTML() + '<button data-act="exit" style="width:100%;margin-top:10px">יציאה מהחדר</button>';
     } else {
       h = '<h2>מחכים שהמארח יתחיל</h2><p>אתה ' + (me.role === 'seeker' ? '<b style="color:var(--seek)">מחפש</b>' : '<b style="color:var(--hid)">מתחבא</b>') + '. הקוד: <span class="code" style="font-size:20px">' + esc(code) + '</span></p>' + shareBtns +
-        '<p class="muted">זמן להתחבא ' + fmt(S.cfg.hide * 1000) + ' · זמן חיפוש ' + fmt(S.cfg.seek * 1000) + (S.area ? ' · אזור ' + S.area.r + ' מ׳' : ' · המארח עוד לא סימן אזור') + '</p>' + playerList(false);
+        '<p class="muted">זמן להתחבא ' + fmt(S.cfg.hide * 1000) + ' · זמן חיפוש ' + fmt(S.cfg.seek * 1000) + (S.area ? ' · אזור ' + S.area.r + ' מ׳' : ' · המארח עוד לא סימן אזור') + '</p>' + playerList(false) + scoreHTML() + '<button data-act="exit" style="width:100%;margin-top:10px">יציאה מהחדר</button>';
     }
   } else if (S.phase === 'hide') {
-    const inA = S.area && pos ? dist(pos, S.area) <= S.area.r : true;
+    const inA = inside(pos);
     h = role === 'seeker' ? '<h2>סופרים…</h2>' :
       '<h2>רוץ להתחבא!</h2><div class="big">' + fmt(S.hideEnd - now) + '</div>' + (inA ? '<p>תישאר בתוך העיגול הכתום. אחרי שהזמן ייגמר, כל ' + fmt(S.cfg.ping * 1000) + ' דקות המחפשים יקבלו עיגול שבו אתה נמצא.</p>' : '<div class="warn">אתה מחוץ לאזור המשחק! תחזור פנימה</div>');
   } else if (S.phase === 'seek') {
@@ -497,20 +543,24 @@ function render(){
           meter = '<div class="meter"><b style="color:' + c + '">' + w + '</b><div class="bar"><i style="width:' + Math.max(6, Math.min(100, 100 - d / 3)) + '%"></i></div></div>';
         }
       }
-      h = '<h2>חפש! נשארו ' + left + ' מתחבאים</h2><p class="muted">' + nextPing + '. העיגולים הכתומים מראים בערך איפה כל מתחבא.</p>' + meter +
+      const radarBtn = S.cfg.powers ? (S.used?.['r' + ME.id] ? '<p class="muted">📡 השתמשת במכ״ם</p>' : '<button class="dark" data-act="radar" style="width:100%">📡 מכ״ם: אות עכשיו (פעם אחת)</button>') : '';
+      let nearPing = ''; if (pos) { let d = Infinity; for (const k in S.pings) { const g = S.pings[k], p = S.players[g.of || k]; if (p && !p.found) d = Math.min(d, dist(pos, g)); } if (d < Infinity) nearPing = ' · העיגול הכי קרוב: ' + Math.round(d) + ' מ׳'; }
+      h = '<h2>חפש! נשארו ' + left + ' מתחבאים</h2><p class="muted">' + nextPing + nearPing + (S.cfg.shrink ? ' · האזור מתכווץ (' + areaR() + ' מ׳)' : '') + '</p>' + meter + radarBtn +
         '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + roleTag(p) + (p.found ? '' : '<button class="red" data-found="' + id + '">' + sureTxt(id, 'מצאתי!') + '</button>') + '</li>').join('') + '</ul>';
     } else {
-      const inA = S.area && pos ? dist(pos, S.area) <= S.area.r : true;
+      const inA = inside(pos);
       let near = '';
       if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<p>המחפש הכי קרוב: <b>' + Math.round(d) + ' מטר</b></p>'; }
       h = '<h2>אל תיתפס!</h2>' + (inA ? '' : '<div class="warn">אתה מחוץ לאזור! אם לא תחזור תוך כמה שניות, המחפשים יראו בדיוק איפה אתה</div>') +
         '<p>' + nextPing + '. בזמן האות המחפשים רואים עיגול שבו אתה נמצא.</p>' + near +
+        (S.cfg.shrink ? '<p class="muted">האזור מתכווץ! עכשיו ' + areaR() + ' מ׳ מהמרכז</p>' : '') +
+        (S.cfg.powers ? (S.used?.['d' + ME.id] ? '<p class="muted">🎭 השתמשת בפיתיון</p>' : '<button class="dark" data-act="decoy" style="width:100%;margin-bottom:8px">🎭 פיתיון: אות מזויף במקום אחר (פעם אחת)</button>') : '') +
         '<p class="muted">נשארו ' + left + ' מתחבאים</p><button class="red" data-found="' + ME.id + '" style="width:100%">' + sureTxt(ME.id, 'מצאו אותי') + '</button>';
     }
   } else if (S.phase === 'end') {
     const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
     h = '<h2>' + (S.winner === 'seekers' ? 'המחפשים ניצחו! מצאו את כולם' : 'המתחבאים ניצחו! הזמן נגמר') + '</h2>' +
-      '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + (p.found ? '<span class="muted">נמצא אחרי ' + fmt(p.foundAt) + (S.players[p.foundBy] && p.foundBy !== id ? ' ע״י ' + esc(S.players[p.foundBy].name) : '') + '</span>' : '<span class="tag t-h">שרד!</span>') + '</li>').join('') + '</ul>' +
+      '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + (p.found ? '<span class="muted">נמצא אחרי ' + fmt(p.foundAt) + (S.players[p.foundBy] && p.foundBy !== id ? ' ע״י ' + esc(S.players[p.foundBy].name) : '') + '</span>' : '<span class="tag t-h">שרד!</span>') + '</li>').join('') + '</ul>' + scoreHTML() +
       (amHost() ? '<button class="main" data-act="again" style="width:100%">משחק נוסף</button>' : '<p class="muted">המארח יכול להתחיל משחק נוסף.</p>');
   }
   setSheet(h);
@@ -522,7 +572,14 @@ $('sheet').addEventListener('click', e => {
   const d = b.dataset;
   if (d.act === 'share') share();
   if (d.act === 'copy') copy();
+  if (d.act === 'exit') { leaveRoom(); return; }
   if (!S) return;
+  if (d.act === 'radar' || d.act === 'decoy') {
+    if (sure !== d.act || Date.now() > sureUntil) { sure = d.act; sureUntil = Date.now() + 4000; b.textContent = 'בטוח? לחץ שוב'; return; }
+    sure = null; const a = { type: d.act, by: ME.id };
+    if (amHost()) hostAction(a); else pub('/a', a);
+    toast(d.act === 'radar' ? '📡 מכ״ם הופעל!' : '🎭 פיתיון נשלח למחפשים'); return;
+  }
   if (d.found) {
     const p = S.players[d.found]; if (!p) return;
     if (sure !== d.found || Date.now() > sureUntil) { sure = d.found; sureUntil = Date.now() + 4000; render(); return; }
@@ -538,7 +595,7 @@ $('sheet').addEventListener('click', e => {
   if (d.act === 'rand') { const ids = Object.keys(S.players); const pick = ids[Math.floor(Math.random() * ids.length)]; ids.forEach(id => S.players[id].role = id === pick ? 'seeker' : 'hider'); publishState(); toast(S.players[pick].name + ' מחפש!'); }
   if (d.act === 'start') {
     for (const p of Object.values(S.players)) { delete p.found; delete p.foundAt; delete p.foundBy; delete p.oob; delete p.oobT; }
-    S.pings = {}; S.winner = null; S.phase = 'hide'; S.hideEnd = Date.now() + S.cfg.hide * 1000; publishState(); keepAwake();
+    S.pings = {}; S.used = {}; S.radar = null; S.radarBy = null; S.winner = null; S.phase = 'hide'; S.hideEnd = Date.now() + S.cfg.hide * 1000; publishState(); keepAwake();
   }
   if (d.act === 'again') { S.phase = 'lobby'; S.pings = {}; publishState(); }
 });
@@ -546,7 +603,7 @@ $('sheet').addEventListener('change', e => {
   if (!amHost()) return; const t = e.target, c = S.cfg;
   const map_ = { sHide: 'hide', sSeek: 'seek', sPing: 'ping', sFuzz: 'fuzz' };
   if (map_[t.id]) c[map_[t.id]] = +t.value;
-  if (t.id === 'sJoin') c.join = t.checked; if (t.id === 'sSee') c.see = t.checked; if (t.id === 'sHot') c.hot = t.checked;
+  if (t.id === 'sShrink') c.shrink = t.checked; if (t.id === 'sPowers') c.powers = t.checked; if (t.id === 'sJoin') c.join = t.checked; if (t.id === 'sSee') c.see = t.checked; if (t.id === 'sHot') c.hot = t.checked;
   if (t.id === 'sRad' && S.area) S.area.r = +t.value;
   publishState(); if (t.id === 'sRad') fitArea();
 });
@@ -562,14 +619,22 @@ async function copy(){ if (inApp) { App.copy(inviteText()); toast('הקישור 
 
 $('btnMe').onclick = () => { follow = true; if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 17)); else toast('מחכה למיקום GPS…'); };
 $('btnArea').onclick = () => { if (areaC) fitArea(); else toast('עדיין אין אזור משחק'); };
+$('btnNorth').onclick = () => { if (map.setBearing) map.setBearing(0); };
+$('btnSat').onclick = () => { const on = map.hasLayer(sat); map.removeLayer(on ? sat : street); (on ? street : sat).addTo(map); ls.set('hns_sat', on ? '0' : '1'); };
+const muteIcon = () => $('btnMute').textContent = ls.get('hns_mute') === '1' ? '🔇' : '🔊'; muteIcon();
+$('btnMute').onclick = () => { ls.set('hns_mute', ls.get('hns_mute') === '1' ? '0' : '1'); muteIcon(); };
 $('btnMenu').onclick = () => $('menu').classList.remove('hide');
 $('btnClose').onclick = () => $('menu').classList.add('hide');
 $('menu').onclick = e => { if (e.target.id === 'menu') $('menu').classList.add('hide'); };
 $('btnShare2').onclick = share;
-$('btnLeave').onclick = async () => {
+async function leaveRoom(){
+  try { await pub('/a', { type: 'leave', target: ME.id }); await pub('/p/' + ME.id, { id: ME.id, name: ME.name, left: true, t: Date.now() }); } catch(e){}
+  ls.del('hns_room'); try { client && client.end(true); } catch(e){}
+  setTimeout(() => { history.replaceState(null, '', location.pathname); location.reload(); }, 300);
+}
+$('btnLeave').onclick = () => {
   const b = $('btnLeave'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'בטוח? לחץ שוב'; return; }
-  await pub('/a', { type: 'leave', target: ME.id }); await pub('/p/' + ME.id, { id: ME.id, name: ME.name, left: true, t: Date.now() });
-  ls.del('hns_room'); setTimeout(() => { location.hash = ''; location.reload(); }, 300);
+  leaveRoom();
 };
 
 /* ---------- home ---------- */
@@ -606,8 +671,9 @@ setInterval(() => {
   sendPresence();
   hostTick(); hostTakeover();
   if (S && S.phase !== 'lobby' && pos && S.area && myRole() === 'hider' && !S.players[ME.id]?.found) {
-    const out = dist(pos, S.area) > S.area.r; if (out) { if (!oobSince) oobSince = Date.now(); buzz(120); } else oobSince = 0;
+    const out = !inside(pos); if (out) { if (!oobSince) oobSince = Date.now(); buzz(120); } else oobSince = 0;
   }
+  if (S?.cfg?.shrink && S.phase === 'seek') drawArea();
   drawPeers(); render();
 }, 1000);
 setInterval(() => { if (S && map) drawPings(); }, 5000);
