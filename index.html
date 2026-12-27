@@ -9,13 +9,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#08130f;--panel:rgba(12,24,19,.94);--soft:rgba(255,255,255,.07);--soft2:rgba(255,255,255,.12);--line:rgba(255,255,255,.12);--ink:#f3f8f5;--mut:rgba(243,248,245,.62);--acc:#ff7a2f;--hid:#22c55e;--seek:#f43f5e;--ping:#ffb020;--me:#3b82f6;--r:18px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{font:17px/1.4 Rubik,system-ui,Arial,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
+body{font:17px/1.4 Rubik,system-ui,Arial,sans-serif,'Noto Color Emoji';color:var(--ink);background:var(--bg);overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:var(--r);min-height:52px;padding:10px 18px;font-weight:700;background:var(--soft2);transition:transform .08s}
 button:active{transform:scale(.97)}
@@ -141,6 +141,8 @@ input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-colo
 #net{font-size:14px;color:var(--mut)}
 #dot{width:12px;height:12px;border-radius:50%;background:#e5383b;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 #dot.on{background:#22c55e}
+#offBar{position:fixed;top:calc(env(safe-area-inset-top) + 84px);left:12px;right:12px;z-index:900;background:#e5383b;color:#fff;font-weight:700;font-size:17px;line-height:1.35;padding:12px 14px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#offBar.hide{display:none}
 /* map markers */
 .pin{display:flex;flex-direction:column;align-items:center}
 .pin i{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:14px}
@@ -205,6 +207,7 @@ input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-colo
 
 <section id="game" class="hide">
   <div id="map"></div>
+    <div id="offBar" class="hide">אין חיבור לשרת המשחק. אם אתם בוויי-פיי של בית ספר, כבו את הוויי-פיי ונסו עם גלישה בסלולר.</div>
   <div id="top">
     <button id="btnMenu" class="glass" aria-label="תפריט">☰</button>
     <div class="glass" id="phase"><span id="dot"></span><span id="phaseTxt">לובי</span><span id="timer"></span></div>
@@ -244,7 +247,8 @@ input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-colo
 <script>
 {
 const Q = new URLSearchParams(location.search);
-const BROKER = Q.get('broker') || 'wss://broker.hivemq.com:8884/mqtt';
+// Several public servers at once: if a network blocks one, the others still carry the game.
+const BROKERS = Q.get('broker') ? Q.get('broker').split(',') : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const $ = id => document.getElementById(id);
 const te = new TextEncoder(), td = new TextDecoder();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -259,7 +263,7 @@ let actx = null;
 addEventListener('pointerdown', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){} }, { capture: true });
 function beep(f, len){ try { if (!actx || ls.get('hns_mute') === '1') return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.25, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + len); } catch(e){} }
 
-const VER = '3.1';
+const VER = '3.2';
 const ME = { id: ls.get('hns_id') || rid(10), name: ls.get('hns_name') || '' };
 ls.set('hns_id', ME.id);
 
@@ -290,19 +294,31 @@ async function dec(buf){
 }
 
 /* ---------- network ---------- */
+// client = one object over all servers: publish goes to every connected one.
 function connect(){
   return new Promise(res => {
-    client = mqtt.connect(BROKER, { clientId: 'hns_' + ME.id + '_' + rid(4), keepalive: 30, reconnectPeriod: 2000, connectTimeout: 15000, clean: true });
-    client.on('connect', () => { lastRx = Date.now(); client.subscribe([T + '/s', T + '/p/+', T + '/a'], { qos: 0 }); netStatus('מחובר'); res(); sendPresence(); });
-    client.on('reconnect', () => netStatus('מתחבר מחדש…'));
-    client.on('offline', () => netStatus('אין חיבור לאינטרנט'));
-    client.on('error', e => netStatus('שגיאת חיבור'));
-    client.on('message', onMsg);
+    const cs = BROKERS.map(u => mqtt.connect(u, { clientId: 'hns_' + ME.id + '_' + rid(4), keepalive: 30, reconnectPeriod: 3000, connectTimeout: 12000, clean: true }));
+    const me = client = {
+      cs,
+      get connected(){ return cs.some(c => c.connected); },
+      publish(t, m, o){ cs.forEach(c => { if (c.connected) c.publish(t, m, o); }); },
+      end(f){ cs.forEach(c => { try { c.end(f); } catch(e){} }); },
+      removeAllListeners(){ cs.forEach(c => c.removeAllListeners()); },
+    };
+    const upd = () => { if (client === me) netStatus(me.connected ? 'מחובר' : 'אין חיבור'); };
+    let first = true;
+    cs.forEach(c => {
+      c.on('connect', () => { lastRx = Date.now(); c.subscribe([T + '/s', T + '/p/+', T + '/a'], { qos: 0 }); upd(); if (first) { first = false; res(); } sendPresence(true); if (amHost() && S) pub('/s', S, true); });
+      c.on('close', upd); c.on('offline', upd); c.on('error', () => {});
+      c.on('message', onMsg);
+    });
+    setTimeout(() => { if (client === me && !me.connected) upd(); }, 6000);
   });
 }
 let netTxt = '', lastRx = 0, hiddenAt = 0, warnedVer = {};
 function reconnectNow(){ if (!code) return; try { const c = client; client = null; c.removeAllListeners(); c.end(true); } catch(e){} netStatus('מתחבר מחדש…'); lastRx = Date.now(); connect(); }
-function netStatus(t){ netTxt = t; const ph = document.getElementById('phase'); if (ph) ph.style.outline = t === 'מחובר' ? '' : '3px solid #e5383b'; const d = document.getElementById('dot'); if (d) d.className = t === 'מחובר' ? 'on' : ''; $('net').textContent = (t === 'מחובר' ? '🟢 ' : '🔴 ') + t + ' · גרסה ' + VER; if (t !== 'מחובר' && S) toast(t); }
+function netStatus(t){ netTxt = t; const ph = document.getElementById('phase'); if (ph) ph.style.outline = t === 'מחובר' ? '' : '3px solid #e5383b'; const d = document.getElementById('dot'); if (d) d.className = t === 'מחובר' ? 'on' : ''; $('net').textContent = (t === 'מחובר' ? '🟢 ' : '🔴 ') + t + ' · גרסה ' + VER;
+  const ob = document.getElementById('offBar'); if (ob) ob.classList.toggle('hide', t === 'מחובר' || !code);  }
 async function pub(sub, obj, retain){ if (!client || !client.connected) return; client.publish(T + sub, await enc(obj), { qos: 0, retain: !!retain }); }
 
 async function onMsg(topic, payload){
@@ -591,7 +607,7 @@ function arrowTo(g){
 const hero = (ic, cls, title, sub, big) => '<div class="hero"><div class="ic ' + cls + '">' + ic + '</div><div><h2>' + title + '</h2>' + (sub ? '<div class="mut">' + sub + '</div>' : '') + '</div>' + (big ? '<div class="big">' + big + '</div>' : '') + '</div>';
 function render(){
   renderSettings();
-  if (!S) { setSheet(hero('📡', '', 'מתחבר לחדר ' + esc(code), Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק את הקוד, ושהמארח עדיין בפנים.' : 'רגע…') + '<button data-act="exit" class="w">יציאה</button>'); return; }
+  if (!S) { setSheet(hero('📡', '', 'מתחבר לחדר ' + esc(code), !(client && client.connected) ? (Date.now() - joinedAt > 6000 ? 'אין חיבור לשרת המשחק. נסו לכבות וויי-פיי ולהשתמש בגלישה בסלולר.' : 'מתחבר…') : Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק את הקוד, ושהמארח עדיין בפנים.' : 'רגע…') + '<button data-act="exit" class="w">יציאה</button>'); return; }
   const now = Date.now(), me = S.players[ME.id], role = myRole();
   const ph = S.phase === 'lobby' ? '🏠 חדר ' + code : S.phase === 'end' ? '🏁 סוף המשחק' : role === 'seeker' ? '🔎 אתה מחפש' : '🙈 אתה מתחבא';
   $('phaseTxt').textContent = ph;
@@ -804,7 +820,7 @@ if (ME.name && saved && (hashCode === saved || (!hashCode && Date.now() - savedT
 setInterval(() => {
   if (!code) return;
   sendPresence();
-  if (client && document.visibilityState === 'visible' && Date.now() - lastRx > 9000) reconnectNow();
+  if (client && client.connected && document.visibilityState === 'visible' && Date.now() - lastRx > 9000) reconnectNow();
   checkVersions();
   hostTick(); hostTakeover();
   if (S && S.phase !== 'lobby' && pos && S.area && myRole() === 'hider' && !S.players[ME.id]?.found) {
