@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>מחבואים על המפה</title>
+<meta name="description" content="משחק מחבואים אמיתי בחוץ עם GPS ומפה. יוצרים חדר, שולחים קישור לחברים ומשחקים.">
+<meta name="theme-color" content="#0f2a20">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#10231b;--bg:#ffffff;--soft:#eef3f0;--line:#d6e0db;--brand:#0f2a20;--acc:#ff6b2c;--hid:#1fa774;--seek:#e5383b;--ping:#ff9f1c;--me:#2a6df4;--sheet:#ffffff}
+@media(prefers-color-scheme:dark){:root{--ink:#eaf2ee;--bg:#0b1612;--soft:#14231d;--line:#25392f;--sheet:#0f1d18}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 Rubik,system-ui,Arial,sans-serif;color:var(--ink);background:var(--brand);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:700;background:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);color:#fff;font-size:18px}
+button.dark{background:var(--brand);color:#fff}
+button.red{background:var(--seek);color:#fff}
+button.green{background:var(--hid);color:#fff}
+button:disabled{opacity:.45}
+input,select{min-height:48px;border:2px solid var(--line);border-radius:14px;padding:8px 14px;background:var(--bg);font-size:16px;width:100%}
+.hide{display:none!important}
+/* home */
+#home{position:fixed;inset:0;overflow:auto;color:#fff;background:radial-gradient(circle at 80% 10%,#1f5a43 0,transparent 55%),radial-gradient(circle at 10% 90%,#3b2a12 0,transparent 50%),var(--brand);padding:max(24px,env(safe-area-inset-top)) 20px 40px}
+#home .wrap{max-width:480px;margin:0 auto}
+.logo{display:block;margin:10px auto 0;width:min(78vw,300px);height:auto}
+h1{font-size:40px;line-height:1.05;margin:10px 0 6px;text-align:center;font-weight:800}
+.sub{text-align:center;opacity:.8;margin:0 0 22px}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px;margin-bottom:14px}
+.card label{display:block;font-weight:500;margin-bottom:6px}
+.card input{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.2);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+.how{font-size:15px;opacity:.85}
+.how ol{padding-inline-start:20px;margin:6px 0}
+#code{text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700}
+.err{color:#ffb4a8;font-weight:500;min-height:1.4em;margin:6px 0 0}
+/* game */
+#game{position:fixed;inset:0;display:flex;flex-direction:column}
+#map{flex:1;background:#cfd8d3}
+#top{position:absolute;z-index:500;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+.pill{background:var(--brand);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);min-height:44px;display:flex;align-items:center;gap:8px}
+#phase{flex:1;justify-content:center;font-size:17px}
+#timer{font-variant-numeric:tabular-nums}
+#btnMenu{width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--brand);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+#fabs{position:absolute;z-index:500;inset-inline-start:10px;display:flex;flex-direction:column;gap:8px}
+#fabs button{width:48px;padding:0;border-radius:50%;background:var(--sheet);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:20px}
+#sheet{position:relative;z-index:600;background:var(--sheet);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);padding:14px 16px max(16px,env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
+#sheet h2{font-size:22px;margin:0 0 4px;line-height:1.15}
+#sheet p{margin:4px 0 10px}
+.muted{opacity:.7;font-size:14px}
+.plist{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.plist li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:6px 10px;min-height:52px}
+.plist .nm{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist button{min-height:40px;padding:6px 12px;font-size:14px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;color:#fff;flex:none}
+.t-h{background:var(--hid)}.t-s{background:var(--seek)}.t-f{background:#7a8a83}.t-o{background:var(--ping)}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.set label{font-size:14px;font-weight:500;display:block;margin-bottom:4px}
+.set .full{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.chk input{width:24px;min-height:24px;height:24px;flex:none;accent-color:var(--acc)}
+input[type=range]{padding:0;border:0;accent-color:var(--acc)}
+.big{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.meter{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:10px 14px;margin:8px 0}
+.meter b{font-size:22px}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4cc9f0,#ff9f1c,#e5383b)}
+.warn{background:var(--seek);color:#fff;border-radius:14px;padding:10px 14px;font-weight:700;margin:8px 0;animation:bl 1s infinite alternate}
+@keyframes bl{to{opacity:.6}}
+@media(prefers-reduced-motion:reduce){.warn{animation:none}}
+.code{font-size:30px;letter-spacing:6px;font-weight:800;direction:ltr;display:inline-block}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.share>*{flex:1 1 120px}
+a.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:700;background:#25d366;color:#fff;text-decoration:none}
+/* overlays */
+#cover{position:fixed;inset:0;z-index:900;background:var(--seek);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#cover .big{font-size:96px}
+#cover h2{font-size:34px;margin:10px 0}
+#toast{position:fixed;z-index:1000;top:70px;left:50%;transform:translateX(-50%);background:var(--brand);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center}
+#menu{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+#menu .in{background:var(--sheet);width:100%;border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#net{font-size:12px;opacity:.85}
+/* map markers */
+.pin{display:flex;flex-direction:column;align-items:center;transform:translateY(-6px)}
+.pin i{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:13px}
+.pin span{margin-top:2px;background:rgba(0,0,0,.72);color:#fff;font:700 12px Rubik,sans-serif;border-radius:8px;padding:1px 6px;white-space:nowrap}
+.pin.me i{background:var(--me);animation:pu 1.6s infinite}
+@keyframes pu{0%{box-shadow:0 0 0 0 rgba(42,109,244,.6)}100%{box-shadow:0 0 0 16px rgba(42,109,244,0)}}
+@media(prefers-reduced-motion:reduce){.pin.me i{animation:none}}
+.pin.h i{background:var(--hid)}.pin.s i{background:var(--seek)}.pin.f i{background:#7a8a83}.pin.o i{background:var(--ping)}
+.leaflet-container{font-family:Rubik,sans-serif}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="wrap">
+    <svg class="logo" viewBox="0 0 300 170" aria-hidden="true">
+      <defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9f1c" stop-opacity=".55"/><stop offset="1" stop-color="#ff9f1c" stop-opacity="0"/></radialGradient></defs>
+      <path d="M0 150 Q60 120 120 140 T300 130 V170 H0Z" fill="#1d4a37"/>
+      <circle cx="190" cy="78" r="58" fill="url(#g)"/>
+      <circle cx="190" cy="78" r="40" fill="none" stroke="#ff9f1c" stroke-width="3" stroke-dasharray="6 6"/>
+      <g fill="#2f7a57"><circle cx="70" cy="95" r="34"/><circle cx="45" cy="112" r="26"/><circle cx="98" cy="114" r="24"/></g>
+      <rect x="66" y="118" width="8" height="30" fill="#5a3b1c"/>
+      <g><circle cx="104" cy="92" r="9" fill="#ffd6a5"/><circle cx="101" cy="90" r="1.6" fill="#10231b"/><circle cx="107" cy="90" r="1.6" fill="#10231b"/></g>
+      <g transform="translate(232 86)"><circle r="13" fill="#e5383b" stroke="#fff" stroke-width="4"/><path d="M-6 16 L0 28 L6 16Z" fill="#e5383b"/></g>
+      <g transform="translate(166 64)"><circle r="10" fill="#1fa774" stroke="#fff" stroke-width="3"/></g>
+    </svg>
+    <h1>מחבואים על המפה</h1>
+    <p class="sub">משחק מחבואים אמיתי בחוץ, עם GPS ומפה של האזור</p>
+
+    <div class="card">
+      <label for="name">איך קוראים לך?</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="למשל: אריאל">
+    </div>
+
+    <div class="card">
+      <button class="main" id="btnCreate" style="width:100%">צור משחק חדש</button>
+      <p class="muted" style="text-align:center;margin:10px 0 6px">או הצטרף לחברים עם קוד</p>
+      <div class="row">
+        <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="קוד">
+        <button class="dark" id="btnJoin">הצטרף</button>
+      </div>
+      <p class="err" id="homeErr"></p>
+    </div>
+
+    <div class="card how">
+      <b>איך משחקים</b>
+      <ol>
+        <li>אחד יוצר משחק ושולח לחברים את הקישור.</li>
+        <li>המארח מסמן על המפה את אזור המשחק ובוחר מי מחפש.</li>
+        <li>המתחבאים רצים להתחבא. המחפשים סופרים עם מסך אדום.</li>
+        <li>המחפשים מקבלים כל כמה דקות עיגול כתום שבו נמצא כל מתחבא, ומד חם-קר.</li>
+        <li>מי שיוצא מהאזור, המיקום שלו נחשף. מצאתם מישהו? לוחצים "מצאתי".</li>
+      </ol>
+      <span class="muted">צריך לאשר גישה למיקום ולהשאיר את המסך פתוח בזמן המשחק.</span>
+    </div>
+  </div>
+</section>
+
+<section id="game" class="hide">
+  <div id="map"></div>
+  <div id="top">
+    <button id="btnMenu" aria-label="תפריט">☰</button>
+    <div class="pill" id="phase"><span id="phaseTxt">לובי</span><span id="timer"></span></div>
+  </div>
+  <div id="fabs">
+    <button id="btnMe" aria-label="מרכז אותי">◎</button>
+    <button id="btnArea" aria-label="הצג את כל האזור">⬚</button>
+  </div>
+  <div id="sheet"></div>
+</section>
+
+<div id="cover" class="hide">
+  <div style="font-size:22px;font-weight:700">אתה מחפש!</div>
+  <h2>עצום עיניים וספור</h2>
+  <div class="big" id="coverT">0</div>
+  <p style="max-width:320px;opacity:.9">המתחבאים רצים להתחבא. המפה תיפתח כשהזמן ייגמר.</p>
+</div>
+
+<div id="menu" class="hide">
+  <div class="in">
+    <div>חדר: <span class="code" id="menuCode" style="font-size:22px"></span></div>
+    <div id="net" class="muted"></div>
+    <button id="btnShare2" class="dark">הזמן חברים</button>
+    <button id="btnLeave" class="red">צא מהמשחק</button>
+    <button id="btnClose">סגור</button>
+  </div>
+</div>
+
+<div id="toast" class="hide"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/mqtt@5.14.1/dist/mqtt.min.js"></script>
+<script>
+{
+const Q = new URLSearchParams(location.search);
+const BROKER = Q.get('broker') || 'wss://broker.hivemq.com:8884/mqtt';
+const $ = id => document.getElementById(id);
+const te = new TextEncoder(), td = new TextDecoder();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+const CODE_AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const mkCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => CODE_AB[b % 32]).join('');
+const fmt = ms => { ms = Math.max(0, ms); const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const dist = (a, b) => { const R = 6371000, r = Math.PI / 180; const dLa = (b.lat - a.lat) * r, dLo = (b.lng - a.lng) * r; const x = Math.sin(dLa/2)**2 + Math.cos(a.lat*r) * Math.cos(b.lat*r) * Math.sin(dLo/2)**2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(e){} };
+
+const ME = { id: ls.get('hns_id') || rid(10), name: ls.get('hns_name') || '' };
+ls.set('hns_id', ME.id);
+
+let code = null, key = null, T = null, client = null;
+let S = null;            // shared game state (host is source of truth)
+let pos = null;          // my position {lat,lng,acc}
+const peers = {};        // id -> {name,lat,lng,acc,t}
+let joinedAt = 0, gotState = false, lastPub = 0, lastStatePub = 0, oobSince = 0, lastSeenPhase = null, lastPingT = 0, wasFound = false;
+
+/* ---------- crypto: everything on the public broker is encrypted with the room code ---------- */
+async function sha(s){ return new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(s))); }
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+async function setRoom(c){
+  code = c;
+  key = await crypto.subtle.importKey('raw', await sha('hns-key-v1:' + c), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  T = 'hns-il-v1/' + hex(await sha('hns-topic-v1:' + c)).slice(0, 24);
+}
+async function enc(o){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(o))));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+  let s = ''; for (const b of all) s += String.fromCharCode(b); return btoa(s);
+}
+async function dec(buf){
+  const s = td.decode(buf); if (!s) return null;
+  const b = Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv: b.slice(0, 12)}, key, b.slice(12))));
+}
+
+/* ---------- network ---------- */
+function connect(){
+  return new Promise(res => {
+    client = mqtt.connect(BROKER, { clientId: 'hns_' + ME.id + '_' + rid(4), keepalive: 30, reconnectPeriod: 2000, connectTimeout: 15000, clean: true });
+    client.on('connect', () => { client.subscribe([T + '/s', T + '/p/+', T + '/a'], { qos: 0 }); netStatus('מחובר'); res(); sendPresence(); });
+    client.on('reconnect', () => netStatus('מתחבר מחדש…'));
+    client.on('offline', () => netStatus('אין חיבור לאינטרנט'));
+    client.on('error', e => netStatus('שגיאת חיבור'));
+    client.on('message', onMsg);
+  });
+}
+let netTxt = '';
+function netStatus(t){ netTxt = t; $('net').textContent = 'חיבור: ' + t; if (t !== 'מחובר' && S) toast(t); }
+async function pub(sub, obj, retain){ if (!client || !client.connected) return; client.publish(T + sub, await enc(obj), { qos: 0, retain: !!retain }); }
+
+async function onMsg(topic, payload){
+  let m; try { m = await dec(payload); } catch(e) { return; }
+  if (!m) return;
+  const sub = topic.slice(T.length);
+  if (sub === '/s') {
+    if (!S || m.rev > S.rev || (m.rev === S.rev && m.host < S.host)) { S = m; gotState = true; onState(); }
+  } else if (sub.startsWith('/p/')) {
+    if (m.id === ME.id) return;
+    peers[m.id] = { ...m, rt: Date.now() };
+    if (m.left) delete peers[m.id];
+    if (amHost()) hostAdopt(m);
+    drawPeers();
+  } else if (sub === '/a') {
+    if (amHost()) hostAction(m);
+  }
+}
+function sendPresence(force){
+  const now = Date.now(); if (!force && now - lastPub < 1800) return; lastPub = now;
+  pub('/p/' + ME.id, { id: ME.id, name: ME.name, lat: pos?.lat ?? null, lng: pos?.lng ?? null, acc: pos?.acc ?? null, t: now });
+}
+
+/* ---------- host logic ---------- */
+const amHost = () => S && S.host === ME.id;
+function publishState(){ S.rev++; S.host = ME.id; lastStatePub = Date.now(); pub('/s', S, true); onState(); }
+function newState(){
+  return { v: 1, rev: 0, host: ME.id, phase: 'lobby', players: { [ME.id]: { name: ME.name, role: 'seeker' } }, area: null,
+    cfg: { hide: 120, seek: 900, ping: 90, fuzz: 60, join: true, see: true, hot: true }, pings: {}, hideEnd: 0, seekEnd: 0, nextPing: 0, start: 0, winner: null };
+}
+function hostAdopt(m){
+  if (m.left) { if (S.players[m.id] && S.phase === 'lobby') { delete S.players[m.id]; publishState(); } return; }
+  const p = S.players[m.id];
+  if (!p) { S.players[m.id] = { name: m.name, role: S.phase === 'lobby' ? 'hider' : 'seeker' }; publishState(); toast(m.name + ' הצטרף'); }
+  else if (p.name !== m.name) { p.name = m.name; publishState(); }
+}
+function hostAction(a){
+  const p = S.players[a.target];
+  if (a.type === 'found' && S.phase === 'seek' && p && p.role === 'hider' && !p.found) {
+    p.found = true; p.foundAt = Date.now() - S.seekStart; p.foundBy = a.by; p.oob = false; delete S.pings[a.target];
+    publishState(); hostTick();
+  }
+  if (a.type === 'leave' && p && S.phase === 'lobby') { delete S.players[a.target]; publishState(); }
+}
+function posOf(id){ if (id === ME.id) return pos; const p = peers[id]; return p && p.lat != null ? p : null; }
+function hostTick(){
+  if (!amHost()) return;
+  const now = Date.now(); let ch = false;
+  const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
+  if (S.phase === 'hide' && now >= S.hideEnd) {
+    S.phase = 'seek'; S.seekStart = now; S.seekEnd = now + S.cfg.seek * 1000; S.nextPing = now; ch = true;
+  }
+  if (S.phase === 'seek') {
+    if (now >= S.nextPing) {
+      for (const [id, p] of hiders) {
+        if (p.found) continue; const q = posOf(id); if (!q) continue;
+        const a = Math.random() * 2 * Math.PI, d = Math.sqrt(Math.random()) * S.cfg.fuzz * 0.85;
+        S.pings[id] = { lat: q.lat + d * Math.cos(a) / 111320, lng: q.lng + d * Math.sin(a) / (111320 * Math.cos(q.lat * Math.PI / 180)), r: S.cfg.fuzz, t: now };
+      }
+      S.nextPing = now + S.cfg.ping * 1000; ch = true;
+    }
+    if (S.area) for (const [id, p] of hiders) {
+      if (p.found) continue; const q = posOf(id); if (!q) continue;
+      const out = dist(q, S.area) > S.area.r + Math.min(30, (q.acc || 0) * 0.5);
+      if (out) { p.oobT = p.oobT || now; if (!p.oob && now - p.oobT > 10000) { p.oob = true; ch = true; } }
+      else { if (p.oobT) p.oobT = 0; if (p.oob) { p.oob = false; ch = true; } }
+    }
+    const left = hiders.filter(([, p]) => !p.found).length;
+    if (!left) { S.phase = 'end'; S.winner = 'seekers'; ch = true; }
+    else if (now >= S.seekEnd) { S.phase = 'end'; S.winner = 'hiders'; ch = true; }
+  }
+  if (ch || now - lastStatePub > 15000) publishState();
+}
+function hostTakeover(){
+  if (!S || amHost() || !gotState) return;
+  const now = Date.now(); if (now - joinedAt < 25000) return;
+  const hp = peers[S.host]; if (hp && now - hp.rt < 25000) return;
+  const alive = Object.keys(S.players).filter(id => id === ME.id || (peers[id] && now - peers[id].rt < 10000)).sort();
+  if (alive[0] === ME.id) { S.host = ME.id; publishState(); toast('המארח התנתק. אתה המארח עכשיו'); }
+}
+
+/* ---------- map ---------- */
+let map, areaC, meM, accC, peerM = {}, pingC = {}, follow = true, tapToSet = false;
+function initMap(){
+  if (map) return;
+  map = L.map('map', { zoomControl: false, attributionControl: true }).setView([31.95, 34.85], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  map.on('dragstart', () => follow = false);
+  map.on('click', e => {
+    if (amHost() && S.phase === 'lobby') { S.area = { lat: e.latlng.lat, lng: e.latlng.lng, r: S.area?.r || 250 }; publishState(); }
+  });
+}
+const pinIcon = (cls, name) => L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="pin ' + cls + '" style="transform:translate(-50%,-14px)"><i>' + esc((name || '?').slice(0, 1)) + '</i><span>' + esc(name) + '</span></div>' });
+function myRole(){ const p = S?.players[ME.id]; if (!p) return 'seeker'; return p.role === 'seeker' || (p.found && S.cfg.join) ? 'seeker' : 'hider'; }
+function drawMe(){
+  if (!map || !pos) return;
+  const ll = [pos.lat, pos.lng];
+  if (!meM) { meM = L.marker(ll, { icon: pinIcon('me', 'אני'), zIndexOffset: 1000 }).addTo(map); accC = L.circle(ll, { radius: pos.acc || 10, color: '#2a6df4', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); map.setView(ll, 17); }
+  meM.setLatLng(ll); accC.setLatLng(ll).setRadius(Math.min(pos.acc || 10, 200));
+  if (follow) map.panTo(ll, { animate: true });
+}
+function visibleFor(id, p){
+  if (!S) return false;
+  if (S.phase === 'lobby' || S.phase === 'end') return true;
+  const mine = myRole(), theirs = p.role === 'seeker' || (p.found && S.cfg.join) ? 'seeker' : 'hider';
+  if (mine === theirs) return true;
+  if (mine === 'hider') return S.cfg.see;
+  return !!p.oob;           // seekers see hiders only when they leave the area
+}
+function drawPeers(){
+  if (!map || !S) return;
+  const now = Date.now();
+  for (const id in peerM) if (!peers[id] || !S.players[id]) { map.removeLayer(peerM[id]); delete peerM[id]; }
+  for (const id in peers) {
+    const q = peers[id], p = S.players[id];
+    if (!p || q.lat == null || now - q.rt > 60000) { if (peerM[id]) { map.removeLayer(peerM[id]); delete peerM[id]; } continue; }
+    const show = visibleFor(id, p);
+    const cls = p.oob && S.phase === 'seek' ? 'o' : p.found ? 'f' : p.role === 'seeker' ? 's' : 'h';
+    if (!show) { if (peerM[id]) { map.removeLayer(peerM[id]); delete peerM[id]; } continue; }
+    const k = cls + p.name;
+    if (!peerM[id]) { peerM[id] = L.marker([q.lat, q.lng], { icon: pinIcon(cls, p.name) }).addTo(map); peerM[id]._k = k; }
+    else { peerM[id].setLatLng([q.lat, q.lng]); if (peerM[id]._k !== k) { peerM[id].setIcon(pinIcon(cls, p.name)); peerM[id]._k = k; } }
+  }
+}
+function drawArea(){
+  if (!map) return;
+  if (!S?.area) { if (areaC) { map.removeLayer(areaC); areaC = null; } return; }
+  const ll = [S.area.lat, S.area.lng];
+  if (!areaC) areaC = L.circle(ll, { radius: S.area.r, color: '#ff6b2c', weight: 3, dashArray: '8 8', fillColor: '#ff6b2c', fillOpacity: .06, interactive: false }).addTo(map);
+  areaC.setLatLng(ll).setRadius(S.area.r);
+}
+function drawPings(){
+  if (!map) return;
+  const show = S && S.phase === 'seek' && myRole() === 'seeker';
+  for (const id in pingC) if (!show || !S.pings[id]) { map.removeLayer(pingC[id]); delete pingC[id]; }
+  if (!show) return;
+  for (const id in S.pings) {
+    const g = S.pings[id], p = S.players[id]; if (!p || p.found) continue;
+    if (!pingC[id]) pingC[id] = L.circle([g.lat, g.lng], { radius: g.r, color: '#ff9f1c', weight: 2, fillColor: '#ff9f1c', fillOpacity: .25 }).addTo(map).bindTooltip(esc(p.name), { permanent: true, direction: 'center', className: '' });
+    pingC[id].setLatLng([g.lat, g.lng]).setRadius(g.r);
+  }
+}
+
+/* ---------- GPS & wake lock ---------- */
+let watchId = null, wake = null;
+function startGPS(){
+  if (!navigator.geolocation) { toast('הטלפון לא תומך במיקום'); return; }
+  if (watchId != null) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+    drawMe(); sendPresence(); render();
+  }, e => { toast(e.code === 1 ? 'צריך לאשר גישה למיקום בהגדרות הדפדפן' : 'לא מצליח לקבל מיקום GPS'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+async function keepAwake(){ try { if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(e){} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); sendPresence(true); } });
+
+/* ---------- UI ---------- */
+let toastT;
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hide'), 3200); }
+const roleTag = p => p.found ? '<span class="tag t-f">נמצא</span>' : p.oob ? '<span class="tag t-o">מחוץ לאזור</span>' : p.role === 'seeker' ? '<span class="tag t-s">מחפש</span>' : '<span class="tag t-h">מתחבא</span>';
+const online = id => id === ME.id || (peers[id] && Date.now() - peers[id].rt < 15000);
+const WEB = 'https://horn10ariel-alt.github.io/machboim/';
+const inApp = !!window.App;
+const inviteUrl = () => (inApp ? WEB : location.origin + location.pathname) + '#' + code;
+const inviteText = () => 'בואו לשחק מחבואים על המפה! קוד החדר: ' + code + '\n' + inviteUrl();
+
+let lastSheet = '', sure = null, sureUntil = 0;
+const sureTxt = (id, t) => sure === id && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : t;
+function setSheet(html){ if (html !== lastSheet) { $('sheet').innerHTML = html; lastSheet = html; } }
+function onState(){
+  if (!S) return;
+  if (!S.players[ME.id] && S.phase !== 'lobby' && !amHost()) { /* late joiner: host will add */ }
+  if (lastSeenPhase !== S.phase) {
+    if (lastSeenPhase && S.phase === 'hide') { buzz([200, 100, 200]); toast(myRole() === 'seeker' ? 'ספור! אל תציץ' : 'רוץ להתחבא!'); }
+    if (lastSeenPhase === 'hide' && S.phase === 'seek') { buzz([400, 100, 400]); toast(myRole() === 'seeker' ? 'יוצאים לחפש!' : 'המחפשים יצאו!'); }
+    if (S.phase === 'end' && lastSeenPhase) { buzz([300, 100, 300, 100, 600]); }
+    if (S.phase === 'lobby') wasFound = false;
+    lastSeenPhase = S.phase;
+  }
+  const pg = S.pings && Object.values(S.pings).reduce((m, g) => Math.max(m, g.t), 0);
+  if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); toast(myRole() === 'seeker' ? 'אות חדש מהמתחבאים!' : 'המיקום שלך נחשף כעיגול למחפשים'); } lastPingT = pg; }
+  const me = S.players[ME.id];
+  if (me?.found && !wasFound) { wasFound = true; buzz([500, 100, 500]); toast(S.cfg.join ? 'נמצאת! עכשיו אתה מחפש' : 'נמצאת!'); }
+  drawArea(); drawPings(); drawPeers(); render();
+}
+
+function settingsHTML(){
+  const c = S.cfg, r = S.area?.r || 250;
+  const opt = (v, list) => list.map(([x, l]) => '<option value="' + x + '"' + (x == v ? ' selected' : '') + '>' + l + '</option>').join('');
+  return '<div class="set">' +
+    '<div class="full"><label for="sRad">גודל האזור: ' + r + ' מטר מהמרכז</label><input type="range" id="sRad" min="50" max="1500" step="25" value="' + r + '"' + (S.area ? '' : ' disabled') + '></div>' +
+    '<div><label for="sHide">זמן להתחבא</label><select id="sHide">' + opt(c.hide, [[30,'30 שניות'],[60,'דקה'],[120,'2 דקות'],[180,'3 דקות'],[300,'5 דקות']]) + '</select></div>' +
+    '<div><label for="sSeek">זמן חיפוש</label><select id="sSeek">' + opt(c.seek, [[300,'5 דקות'],[600,'10 דקות'],[900,'15 דקות'],[1200,'20 דקות'],[1800,'30 דקות']]) + '</select></div>' +
+    '<div><label for="sPing">אות כל</label><select id="sPing">' + opt(c.ping, [[45,'45 שניות'],[60,'דקה'],[90,'דקה וחצי'],[120,'2 דקות'],[180,'3 דקות'],[100000,'אף פעם']]) + '</select></div>' +
+    '<div><label for="sFuzz">גודל עיגול האות</label><select id="sFuzz">' + opt(c.fuzz, [[30,'קטן (30 מ׳)'],[60,'בינוני (60 מ׳)'],[100,'גדול (100 מ׳)']]) + '</select></div>' +
+    '<label class="chk full"><input type="checkbox" id="sJoin"' + (c.join ? ' checked' : '') + '>מי שנמצא מצטרף למחפשים</label>' +
+    '<label class="chk full"><input type="checkbox" id="sSee"' + (c.see ? ' checked' : '') + '>מתחבאים רואים את המחפשים על המפה</label>' +
+    '<label class="chk full"><input type="checkbox" id="sHot"' + (c.hot ? ' checked' : '') + '>מד חם-קר למחפשים</label>' +
+    '</div>';
+}
+function playerList(withControls){
+  const ids = Object.keys(S.players).sort((a, b) => (S.players[a].role > S.players[b].role ? 1 : -1));
+  return '<ul class="plist">' + ids.map(id => {
+    const p = S.players[id];
+    const ctl = withControls ? '<button data-role="' + id + '">' + (p.role === 'seeker' ? 'הפוך למתחבא' : 'הפוך למחפש') + '</button>' + (id !== ME.id ? '<button data-kick="' + id + '" aria-label="הוצא">✕</button>' : '') : '';
+    return '<li><span class="dot" style="background:' + (online(id) ? '#1fa774' : '#aab') + '" title="' + (online(id) ? 'מחובר' : 'לא מחובר') + '"></span><span class="nm">' + esc(p.name) + (id === ME.id ? ' (אני)' : '') + (id === S.host ? ' 👑' : '') + '</span>' + roleTag(p) + ctl + '</li>';
+  }).join('') + '</ul>';
+}
+
+function render(){
+  if (!S) { setSheet('<h2>מתחבר לחדר ' + esc(code) + '…</h2><p class="muted">' + (Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק שהקוד נכון ושהמארח עדיין במשחק.' : 'רגע…') + '</p>'); return; }
+  const now = Date.now(), me = S.players[ME.id], role = myRole();
+  // top bar
+  const ph = { lobby: 'לובי', hide: 'מתחבאים', seek: 'מחפשים', end: 'סוף המשחק' }[S.phase];
+  $('phaseTxt').textContent = ph + (S.phase !== 'lobby' && S.phase !== 'end' ? (role === 'seeker' ? ' · אתה מחפש' : ' · אתה מתחבא') : '');
+  $('timer').textContent = S.phase === 'hide' ? fmt(S.hideEnd - now) : S.phase === 'seek' ? fmt(S.seekEnd - now) : '';
+  $('phase').style.background = S.phase === 'seek' ? (role === 'seeker' ? 'var(--seek)' : 'var(--hid)') : S.phase === 'hide' ? 'var(--acc)' : 'var(--brand)';
+  $('menuCode').textContent = code;
+  // seeker cover during hiding
+  const cover = S.phase === 'hide' && role === 'seeker';
+  $('cover').classList.toggle('hide', !cover);
+  if (cover) $('coverT').textContent = Math.max(0, Math.ceil((S.hideEnd - now) / 1000));
+
+  let h = '';
+  if (!me) {
+    h = '<h2>מצטרף…</h2><p class="muted">מחכה שהמארח יכניס אותך למשחק.</p>';
+  } else if (S.phase === 'lobby') {
+    const shareBtns = '<div class="share"><button class="dark" data-act="share">שתף קישור</button><button data-act="copy">העתק</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText()) + '">וואטסאפ</a></div>';
+    if (amHost()) {
+      const nS = Object.values(S.players).filter(p => p.role === 'seeker').length, nH = Object.values(S.players).length - nS;
+      const why = !S.area ? 'סמן את אזור המשחק בלחיצה על המפה' : !nS ? 'צריך לפחות מחפש אחד' : !nH ? 'צריך לפחות מתחבא אחד' : '';
+      h = '<h2>קוד החדר: <span class="code">' + esc(code) + '</span></h2>' + shareBtns +
+        '<p>' + (S.area ? 'לחץ על המפה כדי להזיז את מרכז האזור.' : '<b>לחץ על המפה במקום שבו יהיה מרכז האזור.</b>') + (pos ? '' : ' <span class="muted">מחכה למיקום GPS…</span>') + '</p>' +
+        (pos ? '<button data-act="areaHere" style="width:100%">מרכז האזור = איפה שאני עומד</button>' : '') +
+        settingsHTML() +
+        '<div class="row" style="align-items:center"><b>שחקנים (' + Object.keys(S.players).length + ')</b><button data-act="rand" style="flex:0 1 auto">בחר מחפש באקראי</button></div>' + playerList(true) +
+        '<button class="main" data-act="start" style="width:100%"' + (why ? ' disabled' : '') + '>התחל משחק!</button>' + (why ? '<p class="muted" style="text-align:center">' + why + '</p>' : '');
+    } else {
+      h = '<h2>מחכים שהמארח יתחיל</h2><p>אתה ' + (me.role === 'seeker' ? '<b style="color:var(--seek)">מחפש</b>' : '<b style="color:var(--hid)">מתחבא</b>') + '. הקוד: <span class="code" style="font-size:20px">' + esc(code) + '</span></p>' + shareBtns +
+        '<p class="muted">זמן להתחבא ' + fmt(S.cfg.hide * 1000) + ' · זמן חיפוש ' + fmt(S.cfg.seek * 1000) + (S.area ? ' · אזור ' + S.area.r + ' מ׳' : ' · המארח עוד לא סימן אזור') + '</p>' + playerList(false);
+    }
+  } else if (S.phase === 'hide') {
+    const inA = S.area && pos ? dist(pos, S.area) <= S.area.r : true;
+    h = role === 'seeker' ? '<h2>סופרים…</h2>' :
+      '<h2>רוץ להתחבא!</h2><div class="big">' + fmt(S.hideEnd - now) + '</div>' + (inA ? '<p>תישאר בתוך העיגול הכתום. אחרי שהזמן ייגמר, כל ' + fmt(S.cfg.ping * 1000) + ' דקות המחפשים יקבלו עיגול שבו אתה נמצא.</p>' : '<div class="warn">אתה מחוץ לאזור המשחק! תחזור פנימה</div>');
+  } else if (S.phase === 'seek') {
+    const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
+    const left = hiders.filter(([, p]) => !p.found).length;
+    const nextPing = S.cfg.ping < 100000 ? 'אות הבא בעוד ' + fmt(S.nextPing - now) : '';
+    if (role === 'seeker') {
+      let meter = '';
+      if (S.cfg.hot && pos) {
+        let d = Infinity; for (const [id, p] of hiders) { if (p.found) continue; const q = posOf(id); if (q) d = Math.min(d, dist(pos, q)); }
+        if (d < Infinity) {
+          const [w, c] = d < 20 ? ['רותח!!', '#e5383b'] : d < 50 ? ['חם', '#ff6b2c'] : d < 100 ? ['פושר', '#ff9f1c'] : d < 200 ? ['קר', '#4cc9f0'] : ['קפוא', '#4895ef'];
+          meter = '<div class="meter"><b style="color:' + c + '">' + w + '</b><div class="bar"><i style="width:' + Math.max(6, Math.min(100, 100 - d / 3)) + '%"></i></div></div>';
+        }
+      }
+      h = '<h2>חפש! נשארו ' + left + ' מתחבאים</h2><p class="muted">' + nextPing + '. העיגולים הכתומים מראים בערך איפה כל מתחבא.</p>' + meter +
+        '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + roleTag(p) + (p.found ? '' : '<button class="red" data-found="' + id + '">' + sureTxt(id, 'מצאתי!') + '</button>') + '</li>').join('') + '</ul>';
+    } else {
+      const inA = S.area && pos ? dist(pos, S.area) <= S.area.r : true;
+      let near = '';
+      if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<p>המחפש הכי קרוב: <b>' + Math.round(d) + ' מטר</b></p>'; }
+      h = '<h2>אל תיתפס!</h2>' + (inA ? '' : '<div class="warn">אתה מחוץ לאזור! אם לא תחזור תוך כמה שניות, המחפשים יראו בדיוק איפה אתה</div>') +
+        '<p>' + nextPing + '. בזמן האות המחפשים רואים עיגול שבו אתה נמצא.</p>' + near +
+        '<p class="muted">נשארו ' + left + ' מתחבאים</p><button class="red" data-found="' + ME.id + '" style="width:100%">' + sureTxt(ME.id, 'מצאו אותי') + '</button>';
+    }
+  } else if (S.phase === 'end') {
+    const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
+    h = '<h2>' + (S.winner === 'seekers' ? 'המחפשים ניצחו! מצאו את כולם' : 'המתחבאים ניצחו! הזמן נגמר') + '</h2>' +
+      '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + (p.found ? '<span class="muted">נמצא אחרי ' + fmt(p.foundAt) + (S.players[p.foundBy] && p.foundBy !== id ? ' ע״י ' + esc(S.players[p.foundBy].name) : '') + '</span>' : '<span class="tag t-h">שרד!</span>') + '</li>').join('') + '</ul>' +
+      (amHost() ? '<button class="main" data-act="again" style="width:100%">משחק נוסף</button>' : '<p class="muted">המארח יכול להתחיל משחק נוסף.</p>');
+  }
+  setSheet(h);
+}
+
+/* ---------- sheet events (delegated so re-rendering never loses handlers) ---------- */
+$('sheet').addEventListener('click', e => {
+  const b = e.target.closest('button,a'); if (!b) return;
+  const d = b.dataset;
+  if (d.act === 'share') share();
+  if (d.act === 'copy') copy();
+  if (!S) return;
+  if (d.found) {
+    const p = S.players[d.found]; if (!p) return;
+    if (sure !== d.found || Date.now() > sureUntil) { sure = d.found; sureUntil = Date.now() + 4000; render(); return; }
+    sure = null;
+    const a = { type: 'found', target: d.found, by: ME.id };
+    if (amHost()) hostAction(a); else pub('/a', a);
+    toast(d.found === ME.id ? 'דיווחת שמצאו אותך' : 'מעולה! ' + p.name + ' נמצא');
+  }
+  if (!amHost()) return;
+  if (d.role) { const p = S.players[d.role]; if (p) { p.role = p.role === 'seeker' ? 'hider' : 'seeker'; publishState(); } }
+  if (d.kick) { delete S.players[d.kick]; publishState(); }
+  if (d.act === 'areaHere' && pos) { S.area = { lat: pos.lat, lng: pos.lng, r: S.area?.r || 250 }; publishState(); fitArea(); }
+  if (d.act === 'rand') { const ids = Object.keys(S.players); const pick = ids[Math.floor(Math.random() * ids.length)]; ids.forEach(id => S.players[id].role = id === pick ? 'seeker' : 'hider'); publishState(); toast(S.players[pick].name + ' מחפש!'); }
+  if (d.act === 'start') {
+    for (const p of Object.values(S.players)) { delete p.found; delete p.foundAt; delete p.foundBy; delete p.oob; delete p.oobT; }
+    S.pings = {}; S.winner = null; S.phase = 'hide'; S.hideEnd = Date.now() + S.cfg.hide * 1000; publishState(); keepAwake();
+  }
+  if (d.act === 'again') { S.phase = 'lobby'; S.pings = {}; publishState(); }
+});
+$('sheet').addEventListener('change', e => {
+  if (!amHost()) return; const t = e.target, c = S.cfg;
+  const map_ = { sHide: 'hide', sSeek: 'seek', sPing: 'ping', sFuzz: 'fuzz' };
+  if (map_[t.id]) c[map_[t.id]] = +t.value;
+  if (t.id === 'sJoin') c.join = t.checked; if (t.id === 'sSee') c.see = t.checked; if (t.id === 'sHot') c.hot = t.checked;
+  if (t.id === 'sRad' && S.area) S.area.r = +t.value;
+  publishState(); if (t.id === 'sRad') fitArea();
+});
+$('sheet').addEventListener('input', e => { if (e.target.id === 'sRad' && S?.area && areaC) { areaC.setRadius(+e.target.value); e.target.previousElementSibling.textContent = 'גודל האזור: ' + e.target.value + ' מטר מהמרכז'; } });
+
+function fitArea(){ if (map && areaC) { follow = false; map.fitBounds(areaC.getBounds(), { padding: [30, 30] }); } }
+async function share(){
+  if (inApp) { App.share(inviteText()); return; }
+  try { if (navigator.share) { await navigator.share({ title: 'מחבואים על המפה', text: 'בואו לשחק מחבואים! קוד החדר: ' + code, url: inviteUrl() }); return; } } catch(e) { if (e.name === 'AbortError') return; }
+  copy();
+}
+async function copy(){ if (inApp) { App.copy(inviteText()); toast('הקישור הועתק'); return; } try { await navigator.clipboard.writeText(inviteText()); toast('הקישור הועתק'); } catch(e) { toast(inviteUrl()); } }
+
+$('btnMe').onclick = () => { follow = true; if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 17)); else toast('מחכה למיקום GPS…'); };
+$('btnArea').onclick = () => { if (areaC) fitArea(); else toast('עדיין אין אזור משחק'); };
+$('btnMenu').onclick = () => $('menu').classList.remove('hide');
+$('btnClose').onclick = () => $('menu').classList.add('hide');
+$('menu').onclick = e => { if (e.target.id === 'menu') $('menu').classList.add('hide'); };
+$('btnShare2').onclick = share;
+$('btnLeave').onclick = async () => {
+  const b = $('btnLeave'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'בטוח? לחץ שוב'; return; }
+  await pub('/a', { type: 'leave', target: ME.id }); await pub('/p/' + ME.id, { id: ME.id, name: ME.name, left: true, t: Date.now() });
+  ls.del('hns_room'); setTimeout(() => { location.hash = ''; location.reload(); }, 300);
+};
+
+/* ---------- home ---------- */
+$('name').value = ME.name;
+const hashCode = location.hash.replace('#', '').toUpperCase();
+if (/^[A-Z0-9]{6}$/.test(hashCode)) { $('code').value = hashCode; $('btnJoin').textContent = 'הצטרף לחדר'; }
+function needName(){ const n = $('name').value.trim(); if (!n) { $('homeErr').textContent = 'כתוב קודם את השם שלך'; $('name').focus(); return null; } ME.name = n.slice(0, 16); ls.set('hns_name', ME.name); return ME.name; }
+async function enter(c, create){
+  if (typeof mqtt === 'undefined' || typeof L === 'undefined') { $('homeErr').textContent = 'לא הצלחתי לטעון את המשחק. בדוק חיבור לאינטרנט ורענן.'; return; }
+  await setRoom(c);
+  ls.set('hns_room', c); if (location.hash !== '#' + c) history.replaceState(null, '', '#' + c);
+  $('home').classList.add('hide'); $('game').classList.remove('hide');
+  initMap(); startGPS(); keepAwake(); joinedAt = Date.now();
+  if (create) { S = newState(); gotState = true; }
+  render();
+  await connect();
+  if (create) publishState();
+  setTimeout(() => map.invalidateSize(), 100);
+}
+$('btnCreate').onclick = () => { if (needName()) enter(mkCode(), true); };
+$('btnJoin').onclick = () => {
+  if (!needName()) return; const c = $('code').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(c)) { $('homeErr').textContent = 'הקוד צריך להיות 6 תווים'; return; }
+  enter(c, false);
+};
+$('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
+// returning after a refresh: go straight back into the same room
+const saved = ls.get('hns_room');
+if (ME.name && saved && (!hashCode || hashCode === saved)) enter(saved, false);
+
+/* ---------- main loop ---------- */
+setInterval(() => {
+  if (!code) return;
+  sendPresence();
+  hostTick(); hostTakeover();
+  if (S && S.phase !== 'lobby' && pos && S.area && myRole() === 'hider' && !S.players[ME.id]?.found) {
+    const out = dist(pos, S.area) > S.area.r; if (out) { if (!oobSince) oobSince = Date.now(); buzz(120); } else oobSince = 0;
+  }
+  drawPeers(); render();
+}, 1000);
+setInterval(() => { if (S && map) drawPings(); }, 5000);
+}
+</script>
+</body>
+</html>
