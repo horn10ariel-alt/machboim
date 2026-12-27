@@ -139,6 +139,8 @@ input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-colo
 #menu .in{background:#0f1d18;width:100%;border-radius:26px 26px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
 #menu .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #net{font-size:14px;color:var(--mut)}
+#dot{width:12px;height:12px;border-radius:50%;background:#e5383b;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+#dot.on{background:#22c55e}
 /* map markers */
 .pin{display:flex;flex-direction:column;align-items:center}
 .pin i{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:14px}
@@ -205,7 +207,7 @@ input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-colo
   <div id="map"></div>
   <div id="top">
     <button id="btnMenu" class="glass" aria-label="תפריט">☰</button>
-    <div class="glass" id="phase"><span id="phaseTxt">לובי</span><span id="timer"></span></div>
+    <div class="glass" id="phase"><span id="dot"></span><span id="phaseTxt">לובי</span><span id="timer"></span></div>
   </div>
   <div id="fabs">
     <button id="btnMe" class="glass" aria-label="מרכז אותי">◎</button>
@@ -257,6 +259,7 @@ let actx = null;
 addEventListener('pointerdown', () => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e){} }, { capture: true });
 function beep(f, len){ try { if (!actx || ls.get('hns_mute') === '1') return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.25, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + len); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + len); } catch(e){} }
 
+const VER = '3.1';
 const ME = { id: ls.get('hns_id') || rid(10), name: ls.get('hns_name') || '' };
 ls.set('hns_id', ME.id);
 
@@ -290,18 +293,20 @@ async function dec(buf){
 function connect(){
   return new Promise(res => {
     client = mqtt.connect(BROKER, { clientId: 'hns_' + ME.id + '_' + rid(4), keepalive: 30, reconnectPeriod: 2000, connectTimeout: 15000, clean: true });
-    client.on('connect', () => { client.subscribe([T + '/s', T + '/p/+', T + '/a'], { qos: 0 }); netStatus('מחובר'); res(); sendPresence(); });
+    client.on('connect', () => { lastRx = Date.now(); client.subscribe([T + '/s', T + '/p/+', T + '/a'], { qos: 0 }); netStatus('מחובר'); res(); sendPresence(); });
     client.on('reconnect', () => netStatus('מתחבר מחדש…'));
     client.on('offline', () => netStatus('אין חיבור לאינטרנט'));
     client.on('error', e => netStatus('שגיאת חיבור'));
     client.on('message', onMsg);
   });
 }
-let netTxt = '';
-function netStatus(t){ netTxt = t; const ph = document.getElementById('phase'); if (ph) ph.style.outline = t === 'מחובר' ? '' : '3px solid #e5383b'; $('net').textContent = 'חיבור: ' + t; if (t !== 'מחובר' && S) toast(t); }
+let netTxt = '', lastRx = 0, hiddenAt = 0, warnedVer = {};
+function reconnectNow(){ if (!code) return; try { const c = client; client = null; c.removeAllListeners(); c.end(true); } catch(e){} netStatus('מתחבר מחדש…'); lastRx = Date.now(); connect(); }
+function netStatus(t){ netTxt = t; const ph = document.getElementById('phase'); if (ph) ph.style.outline = t === 'מחובר' ? '' : '3px solid #e5383b'; const d = document.getElementById('dot'); if (d) d.className = t === 'מחובר' ? 'on' : ''; $('net').textContent = (t === 'מחובר' ? '🟢 ' : '🔴 ') + t + ' · גרסה ' + VER; if (t !== 'מחובר' && S) toast(t); }
 async function pub(sub, obj, retain){ if (!client || !client.connected) return; client.publish(T + sub, await enc(obj), { qos: 0, retain: !!retain }); }
 
 async function onMsg(topic, payload){
+  lastRx = Date.now();
   let m; try { m = await dec(payload); } catch(e) { return; }
   if (!m) return;
   const sub = topic.slice(T.length);
@@ -319,9 +324,12 @@ async function onMsg(topic, payload){
 }
 function sendPresence(force){
   const now = Date.now(); if (!force && now - lastPub < 1800) return; lastPub = now;
-  pub('/p/' + ME.id, { id: ME.id, name: ME.name, lat: pos?.lat ?? null, lng: pos?.lng ?? null, acc: pos?.acc ?? null, t: now });
+  pub('/p/' + ME.id, { id: ME.id, v: VER, name: ME.name, lat: pos?.lat ?? null, lng: pos?.lng ?? null, acc: pos?.acc ?? null, t: now });
 }
 
+function checkVersions(){
+  for (const id in peers) { const q = peers[id]; if (q.v !== VER && !warnedVer[id] && Date.now() - q.rt < 10000) { warnedVer[id] = 1; toast('⚠️ ל' + (q.name || 'חבר') + ' יש גרסה ישנה. שיסגור ויפתח מחדש'); } }
+}
 /* ---------- host logic ---------- */
 const amHost = () => S && S.host === ME.id;
 // The play area can shrink during the seek phase (down to 40% at the end).
@@ -498,7 +506,12 @@ function startGPS(){
   }, e => { toast(e.code === 1 ? 'צריך לאשר גישה למיקום בהגדרות הדפדפן' : 'לא מצליח לקבל מיקום GPS'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 async function keepAwake(){ try { if ('wakeLock' in navigator && !wake && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch(e){} }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); sendPresence(true); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+  keepAwake();
+  if (code && (!client || !client.connected || (hiddenAt && Date.now() - hiddenAt > 4000))) reconnectNow(); else sendPresence(true);
+  hiddenAt = 0;
+});
 
 /* ---------- UI ---------- */
 let toastT;
@@ -559,7 +572,7 @@ function playerList(withControls){
   return '<ul class="plist">' + ids.map(id => {
     const p = S.players[id], seek = p.role === 'seeker';
     const tag = withControls ? '<button class="tag ' + (seek ? 't-s' : 't-h') + '" data-role="' + id + '">' + (seek ? '🔎 מחפש' : '🙈 מתחבא') + ' ⇄</button>' : roleTag(p);
-    return '<li' + (online(id) ? '' : ' class="off"') + '><span class="av ' + roleOf(p) + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + (id === ME.id ? ' (אני)' : '') + (id === S.host ? ' 👑' : '') + '</span>' + tag +
+    return '<li' + (online(id) ? '' : ' class="off"') + '><span class="av ' + roleOf(p) + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + (id === ME.id ? ' (אני)' : '') + (id === S.host ? ' 👑' : '') + (id !== ME.id && peers[id] && peers[id].v !== VER ? ' ⚠️' : '') + '</span>' + tag +
       (withControls && id !== ME.id ? '<button class="x" data-kick="' + id + '" aria-label="הוצא">✕</button>' : '') + '</li>';
   }).join('') + '</ul>';
 }
@@ -591,7 +604,7 @@ function render(){
 
   let h = '';
   if (!me) {
-    h = hero('⏳', '', 'מצטרף…', 'מחכה שהמארח יכניס אותך');
+    h = hero('⏳', '', 'מצטרף…', Date.now() - joinedAt > 10000 ? 'המארח עוד לא רואה אותך. תגיד לו לפתוח את המשחק במסך (לא בוואטסאפ).' : 'מחכה שהמארח יכניס אותך') + '<button data-act="exit" class="w">יציאה</button>';
   } else if (S.phase === 'lobby') {
     const codebar = '<div class="codebar"><div class="cd"><small>קוד החדר</small><b>' + esc(code) + '</b></div><button class="green" data-act="share">📤 הזמן</button><a class="wa" target="_blank" rel="noopener" aria-label="וואטסאפ" href="https://wa.me/?text=' + encodeURIComponent(inviteText()) + '">💬</a></div>';
     const sum = '<div class="stats"><span>🙈 <b>' + tm(S.cfg.hide) + '</b></span><span>🔎 <b>' + tm(S.cfg.seek) + '</b></span><span>⭕ <b>' + (S.area ? S.area.r + ' מ׳' : 'אין אזור') + '</b></span>' + (S.cfg.powers ? '<span>✨ כוחות</span>' : '') + '</div>';
@@ -766,7 +779,7 @@ function needName(){ const n = $('name').value.trim(); if (!n) { $('homeErr').te
 async function enter(c, create){
   if (typeof mqtt === 'undefined' || typeof L === 'undefined') { $('homeErr').textContent = 'לא הצלחתי לטעון את המשחק. בדוק חיבור לאינטרנט ורענן.'; return; }
   await setRoom(c);
-  ls.set('hns_room', c); if (location.hash !== '#' + c) history.replaceState(null, '', '#' + c);
+  ls.set('hns_room', c); ls.set('hns_room_t', String(Date.now())); if (location.hash !== '#' + c) history.replaceState(null, '', '#' + c);
   $('home').classList.add('hide'); $('game').classList.remove('hide');
   initMap(); startGPS(); keepAwake(); joinedAt = Date.now();
   if (create) { S = newState(); gotState = true; }
@@ -784,12 +797,15 @@ $('btnJoin').onclick = () => {
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnJoin').click(); });
 // returning after a refresh: go straight back into the same room
 const saved = ls.get('hns_room');
-if (ME.name && saved && (!hashCode || hashCode === saved)) enter(saved, false);
+const savedT = +ls.get('hns_room_t') || 0;
+if (ME.name && saved && (hashCode === saved || (!hashCode && Date.now() - savedT < 3 * 3600e3))) enter(saved, false);
 
 /* ---------- main loop ---------- */
 setInterval(() => {
   if (!code) return;
   sendPresence();
+  if (client && document.visibilityState === 'visible' && Date.now() - lastRx > 9000) reconnectNow();
+  checkVersions();
   hostTick(); hostTakeover();
   if (S && S.phase !== 'lobby' && pos && S.area && myRole() === 'hider' && !S.players[ME.id]?.found) {
     const out = !inside(pos); if (out) { if (!oobSince) oobSince = Date.now(); buzz(120); } else oobSince = 0;
