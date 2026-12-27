@@ -12,93 +12,140 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root{--ink:#10231b;--bg:#ffffff;--soft:#eef3f0;--line:#d6e0db;--brand:#0f2a20;--acc:#ff6b2c;--hid:#1fa774;--seek:#e5383b;--ping:#ff9f1c;--me:#2a6df4;--sheet:#ffffff}
-@media(prefers-color-scheme:dark){:root{--ink:#eaf2ee;--bg:#0b1612;--soft:#14231d;--line:#25392f;--sheet:#0f1d18}}
+:root{--bg:#08130f;--panel:rgba(12,24,19,.94);--soft:rgba(255,255,255,.07);--soft2:rgba(255,255,255,.12);--line:rgba(255,255,255,.12);--ink:#f3f8f5;--mut:rgba(243,248,245,.62);--acc:#ff7a2f;--hid:#22c55e;--seek:#f43f5e;--ping:#ffb020;--me:#3b82f6;--r:18px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
-body{font:16px/1.45 Rubik,system-ui,Arial,sans-serif;color:var(--ink);background:var(--brand);overflow:hidden}
+body{font:17px/1.4 Rubik,system-ui,Arial,sans-serif;color:var(--ink);background:var(--bg);overflow:hidden}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:700;background:var(--soft)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button.main{background:var(--acc);color:#fff;font-size:18px}
-button.dark{background:var(--brand);color:#fff}
-button.red{background:var(--seek);color:#fff}
-button.green{background:var(--hid);color:#fff}
-button:disabled{opacity:.45}
-input,select{min-height:48px;border:2px solid var(--line);border-radius:14px;padding:8px 14px;background:var(--bg);font-size:16px;width:100%}
+button{cursor:pointer;border:0;border-radius:var(--r);min-height:52px;padding:10px 18px;font-weight:700;background:var(--soft2);transition:transform .08s}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4}
+.w{width:100%}
+.main{background:linear-gradient(135deg,#ff9142,#ff5a2a);color:#fff;font-size:21px;min-height:62px;box-shadow:0 10px 26px rgba(255,100,40,.35)}
+.red{background:var(--seek);color:#fff}
+.green{background:var(--hid);color:#06210f}
+.ghost{background:transparent;color:var(--mut);font-weight:500;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .hide{display:none!important}
+input{min-height:58px;border:2px solid var(--line);border-radius:var(--r);padding:8px 16px;background:rgba(0,0,0,.3);font-size:20px;width:100%;text-align:center;color:#fff}
+input::placeholder{color:rgba(255,255,255,.35)}
 /* home */
-#home{position:fixed;inset:0;overflow:auto;color:#fff;background:radial-gradient(circle at 80% 10%,#1f5a43 0,transparent 55%),radial-gradient(circle at 10% 90%,#3b2a12 0,transparent 50%),var(--brand);padding:max(24px,env(safe-area-inset-top)) 20px 40px}
-#home .wrap{max-width:480px;margin:0 auto}
-.logo{display:block;margin:10px auto 0;width:min(78vw,300px);height:auto}
-h1{font-size:40px;line-height:1.05;margin:10px 0 6px;text-align:center;font-weight:800}
-.sub{text-align:center;opacity:.8;margin:0 0 22px}
-.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px;margin-bottom:14px}
-.card label{display:block;font-weight:500;margin-bottom:6px}
-.card input{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.2);color:#fff}
-.row{display:flex;gap:10px;flex-wrap:wrap}
-.row>*{flex:1 1 140px}
-.how{font-size:15px;opacity:.85}
-.how ol{padding-inline-start:20px;margin:6px 0}
-#code{text-transform:uppercase;letter-spacing:4px;text-align:center;font-weight:700}
-.err{color:#ffb4a8;font-weight:500;min-height:1.4em;margin:6px 0 0}
+#home{position:fixed;inset:0;overflow:auto;background:radial-gradient(120% 60% at 80% 0%,#1d5a41 0,transparent 60%),radial-gradient(90% 50% at 0% 100%,#4a2a10 0,transparent 60%),var(--bg);padding:max(18px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+#home .wrap{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.logo{display:block;margin:4px auto -6px;width:min(62vw,230px);height:auto}
+h1{font-size:44px;line-height:1;margin:0;text-align:center;font-weight:800;letter-spacing:-.5px}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{text-align:center;color:var(--mut);margin:-4px 0 6px;font-size:18px}
+.lbl{display:block;font-weight:700;margin:0 4px 6px;font-size:16px;color:var(--mut)}
+#code{text-transform:uppercase;letter-spacing:5px;font-weight:800}
+.or{display:flex;align-items:center;gap:12px;color:var(--mut);font-size:15px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.joinrow{display:flex;gap:10px}.joinrow input{flex:1}.joinrow button{flex:none;min-width:110px;min-height:58px}
+.invite{background:linear-gradient(135deg,rgba(34,197,94,.18),rgba(34,197,94,.05));border:2px solid rgba(34,197,94,.5);border-radius:22px;padding:16px;text-align:center}
+.invite b{font-size:30px;letter-spacing:5px;direction:ltr;display:block;margin:2px 0 12px}
+.err{color:#ff9e9e;font-weight:700;min-height:1.4em;margin:0;text-align:center}
+details{background:var(--soft);border-radius:var(--r);padding:4px 16px;margin-top:auto}
+summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"▾";margin-inline-start:auto;opacity:.6}
+.steps{display:grid;gap:10px;margin:4px 0 14px;padding:0;list-style:none}
+.steps li{display:flex;gap:12px;align-items:center}
+.steps i{font-style:normal;font-size:24px;width:42px;height:42px;flex:none;border-radius:12px;background:var(--soft2);display:flex;align-items:center;justify-content:center}
 /* game */
 #game{position:fixed;inset:0;display:flex;flex-direction:column}
 #map{flex:1;background:#cfd8d3}
 #top{position:absolute;z-index:500;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
-.pill{background:var(--brand);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);min-height:44px;display:flex;align-items:center;gap:8px}
-#phase{flex:1;justify-content:center;font-size:17px}
-#timer{font-variant-numeric:tabular-nums}
-#btnMenu{width:44px;min-height:44px;padding:0;border-radius:50%;background:var(--brand);color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-#fabs{position:absolute;z-index:500;inset-inline-end:10px;top:calc(max(10px,env(safe-area-inset-top)) + 58px);display:flex;flex-direction:column;gap:8px}
-#fabs button{width:48px;padding:0;border-radius:50%;background:var(--sheet);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:20px}
-#sheet{position:relative;z-index:600;background:var(--sheet);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.25);padding:14px 16px max(16px,env(safe-area-inset-bottom));max-height:58vh;overflow:auto}
-#sheet h2{font-size:22px;margin:0 0 4px;line-height:1.15}
-#sheet p{margin:4px 0 10px}
-.muted{opacity:.7;font-size:14px}
-.plist{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
-.plist li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:6px 10px;min-height:52px}
-.plist .nm{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plist button{min-height:40px;padding:6px 12px;font-size:14px}
-.dot{width:14px;height:14px;border-radius:50%;flex:none}
-.tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;color:#fff;flex:none}
-.t-h{background:var(--hid)}.t-s{background:var(--seek)}.t-f{background:#7a8a83}.t-o{background:var(--ping)}
-.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
-.set label{font-size:14px;font-weight:500;display:block;margin-bottom:4px}
-.set .full{grid-column:1/-1}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
-.chk input{width:24px;min-height:24px;height:24px;flex:none;accent-color:var(--acc)}
-input[type=range]{padding:0;border:0;accent-color:var(--acc)}
-.big{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
-.meter{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:16px;padding:10px 14px;margin:8px 0}
-.meter b{font-size:22px}
-.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;flex:1}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,#4cc9f0,#ff9f1c,#e5383b)}
-.warn{background:var(--seek);color:#fff;border-radius:14px;padding:10px 14px;font-weight:700;margin:8px 0;animation:bl 1s infinite alternate}
-@keyframes bl{to{opacity:.6}}
-@media(prefers-reduced-motion:reduce){.warn{animation:none}}
-.code{font-size:30px;letter-spacing:6px;font-weight:800;direction:ltr;display:inline-block}
-.share{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-.share>*{flex:1 1 120px}
-a.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;min-height:48px;padding:10px 18px;font-weight:700;background:#25d366;color:#fff;text-decoration:none}
+.glass{background:var(--panel);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#phase{flex:1;border-radius:999px;min-height:52px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;transition:background .3s}
+#phaseTxt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#timer{font-variant-numeric:tabular-nums;font-size:22px;font-weight:800;background:rgba(0,0,0,.25);border-radius:999px;padding:4px 12px}
+#timer:empty{display:none}
+#btnMenu{width:52px;min-height:52px;padding:0;border-radius:50%;font-size:22px}
+#fabs{position:absolute;z-index:500;inset-inline-end:10px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);display:flex;flex-direction:column;gap:10px}
+#fabs button{width:50px;min-height:50px;padding:0;border-radius:50%;font-size:22px}
+#sheet{position:relative;z-index:600;background:var(--panel);border-radius:26px 26px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.35);padding:0 16px max(14px,env(safe-area-inset-bottom));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#grab{display:block;width:100%;min-height:26px;padding:0;background:none;border-radius:0}
+#grab:before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:8px auto}
+#sheetIn{max-height:48vh;overflow:auto;padding-bottom:2px}
+#sheet.min #sheetIn{max-height:64px;overflow:hidden}
+#sheet h2{font-size:24px;margin:0;line-height:1.15}
+.mut{color:var(--mut);font-size:15px}
+.hero{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.hero .ic{font-size:30px;width:54px;height:54px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--soft2)}
+.hero .ic.h{background:rgba(34,197,94,.22)}.hero .ic.s{background:rgba(244,63,94,.22)}.hero .ic.w{background:rgba(255,176,32,.22)}
+.hero>div:nth-child(2){flex:1}
+.hero .big{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.stats span{background:var(--soft);border-radius:12px;padding:7px 12px;font-size:15px;font-weight:500}
+.stats b{font-weight:800}
+.codebar{display:flex;gap:8px;align-items:stretch;margin:0 0 12px}
+.codebar .cd{flex:1;background:var(--soft);border-radius:var(--r);display:flex;flex-direction:column;justify-content:center;padding:6px 14px;min-height:58px}
+.codebar .cd small{color:var(--mut);font-size:13px}
+.codebar .cd b{font-size:24px;letter-spacing:4px;direction:ltr;text-align:end;line-height:1.1}
+.codebar button{min-height:58px}
+.wa{background:#25d366;color:#fff;width:58px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:var(--r);text-decoration:none;font-size:26px}
+.step{display:flex;gap:10px;align-items:center;background:rgba(255,122,47,.14);border:2px dashed rgba(255,122,47,.6);border-radius:var(--r);padding:10px 12px;margin:0 0 12px}
+.step p{margin:0;flex:1;font-weight:700}
+.step button{flex:none;min-height:46px;padding:6px 14px;background:var(--acc);color:#fff}
+.sec{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px;font-weight:700;color:var(--mut);font-size:15px}
+.sec button{min-height:40px;padding:4px 12px;font-size:15px}
+.plist{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}
+.plist li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:var(--r);padding:6px 8px 6px 6px;min-height:58px}
+.plist li.off{opacity:.5}
+.av{width:42px;height:42px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;background:#64748b;border:3px solid rgba(255,255,255,.85)}
+.av.h{background:var(--hid)}.av.s{background:var(--seek)}.av.f{background:#64748b}.av.o{background:var(--ping)}
+.plist .nm{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist button{min-height:44px;padding:6px 14px;font-size:15px;flex:none}
+.tag{font-size:14px;font-weight:700;border-radius:999px;padding:6px 12px;color:#fff;flex:none;min-height:0}
+.t-h{background:var(--hid);color:#06210f}.t-s{background:var(--seek)}.t-f{background:#64748b}.t-o{background:var(--ping);color:#2a1a00}
+button.tag{min-height:40px}
+.x{background:none;color:var(--mut);width:40px;padding:0!important}
+.power{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:linear-gradient(135deg,rgba(124,58,237,.5),rgba(59,130,246,.4));border:2px solid rgba(167,139,250,.6);margin:0 0 12px;padding:10px 14px}
+.power i{font-style:normal;font-size:28px}
+.power span{flex:1}.power small{display:block;font-weight:500;opacity:.8;font-size:14px}
+.used{color:var(--mut);font-size:15px;margin:0 0 12px}
+.meter{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:var(--r);padding:12px 14px;margin:0 0 12px}
+.meter b{font-size:24px;min-width:84px}
+.bar{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#4cc9f0,#ffb020,#f43f5e);transition:width .6s}
+.warn{background:var(--seek);color:#fff;border-radius:var(--r);padding:12px 14px;font-weight:800;margin:0 0 12px;animation:bl .8s infinite alternate}
+@keyframes bl{to{opacity:.65}}
+.win{text-align:center;margin:0 0 12px}.win .e{font-size:58px;line-height:1.1}.win h2{font-size:28px!important}
+@media(prefers-reduced-motion:reduce){.warn{animation:none}button{transition:none}}
+/* settings */
+#setp{position:fixed;inset:0;z-index:960;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+#setp .in{background:#0f1d18;width:100%;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
+#setp h2{margin:0 0 12px;font-size:24px}
+.fld{margin:0 0 16px}.fld .lb{font-weight:700;margin:0 2px 8px;display:flex;justify-content:space-between}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0;min-height:48px;padding:6px 4px;font-size:16px;background:var(--soft)}
+.seg button.on{background:var(--acc);color:#fff}
+.tg{display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:var(--soft);margin:0 0 8px;font-weight:500}
+.tg span{flex:1}
+.tg i{width:50px;height:30px;border-radius:15px;background:rgba(255,255,255,.2);position:relative;flex:none;transition:background .2s}
+.tg i:after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-end .2s}
+.tg.on i{background:var(--hid)}.tg.on i:after{inset-inline-end:23px}
+input[type=range]{padding:0;border:0;min-height:40px;background:none;accent-color:var(--acc)}
 /* overlays */
-#cover{position:fixed;inset:0;z-index:900;background:var(--seek);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
-#cover .big{font-size:96px}
-#cover h2{font-size:34px;margin:10px 0}
-#toast{position:fixed;z-index:1000;top:70px;left:50%;transform:translateX(-50%);background:var(--brand);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:90vw;text-align:center}
-#menu{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
-#menu .in{background:var(--sheet);width:100%;border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
-#net{font-size:12px;opacity:.85}
+#cover{position:fixed;inset:0;z-index:900;background:radial-gradient(circle at 50% 40%,#9f1239,#4c0519);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:6px}
+#cover .ring{width:200px;height:200px;border-radius:50%;border:8px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:84px;font-weight:800;margin:14px 0;font-variant-numeric:tabular-nums}
+#cover h2{font-size:34px;margin:0}
+#toast{position:fixed;z-index:1000;top:calc(max(10px,env(safe-area-inset-top)) + 64px);left:50%;transform:translateX(-50%);background:#fff;color:#0b1411;padding:12px 18px;border-radius:16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:86vw;text-align:center}
+#menu{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+#menu .in{background:#0f1d18;width:100%;border-radius:26px 26px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}
+#menu .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#net{font-size:14px;color:var(--mut)}
 /* map markers */
-.pin{display:flex;flex-direction:column;align-items:center;transform:translateY(-6px)}
-.pin i{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:13px}
-.pin span{margin-top:2px;background:rgba(0,0,0,.72);color:#fff;font:700 12px Rubik,sans-serif;border-radius:8px;padding:1px 6px;white-space:nowrap}
+.pin{display:flex;flex-direction:column;align-items:center}
+.pin i{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:14px}
+.pin span{margin-top:3px;background:rgba(8,19,15,.85);color:#fff;font:700 12px Rubik,sans-serif;border-radius:8px;padding:2px 7px;white-space:nowrap}
 .pin.me i{background:var(--me);animation:pu 1.6s infinite}
-@keyframes pu{0%{box-shadow:0 0 0 0 rgba(42,109,244,.6)}100%{box-shadow:0 0 0 16px rgba(42,109,244,0)}}
+@keyframes pu{0%{box-shadow:0 0 0 0 rgba(59,130,246,.6)}100%{box-shadow:0 0 0 18px rgba(59,130,246,0)}}
 @media(prefers-reduced-motion:reduce){.pin.me i{animation:none}}
-.pin.h i{background:var(--hid)}.pin.s i{background:var(--seek)}.pin.f i{background:#7a8a83}.pin.o i{background:var(--ping)}
+.pin.h i{background:var(--hid)}.pin.s i{background:var(--seek)}.pin.f i{background:#64748b}.pin.o i{background:var(--ping)}
 .leaflet-container{font-family:Rubik,sans-serif}
+.leaflet-control-attribution{font-size:10px}
 </style>
 </head>
 <body>
@@ -116,67 +163,70 @@ a.btn{display:flex;align-items:center;justify-content:center;border-radius:14px;
       <g transform="translate(232 86)"><circle r="13" fill="#e5383b" stroke="#fff" stroke-width="4"/><path d="M-6 16 L0 28 L6 16Z" fill="#e5383b"/></g>
       <g transform="translate(166 64)"><circle r="10" fill="#1fa774" stroke="#fff" stroke-width="3"/></g>
     </svg>
-    <h1>מחבואים על המפה</h1>
-    <p class="sub">משחק מחבואים אמיתי בחוץ, עם GPS ומפה של האזור</p>
+    <h1>מחבואים <em>על המפה</em></h1>
+    <p class="sub">מחבואים אמיתי בחוץ, עם GPS</p>
 
-    <div class="card">
-      <label for="name">איך קוראים לך?</label>
-      <input id="name" maxlength="16" autocomplete="nickname" placeholder="למשל: אריאל">
+    <div>
+      <label class="lbl" for="name">השם שלך</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="אריאל">
     </div>
 
-    <div class="card">
-      <button class="main" id="btnCreate" style="width:100%">צור משחק חדש</button>
-      <p class="muted" style="text-align:center;margin:10px 0 6px">או הצטרף לחברים עם קוד</p>
-      <div class="row">
-        <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="קוד">
-        <button class="dark" id="btnJoin">הצטרף</button>
-      </div>
-      <p class="err" id="homeErr"></p>
+    <div id="inviteBox" class="invite hide">
+      <div class="mut">הזמינו אותך לחדר</div>
+      <b id="inviteCode"></b>
+      <button class="main w" id="btnJoinInvite">הצטרף למשחק</button>
     </div>
 
-    <div class="card how">
-      <b>איך משחקים</b>
-      <ol>
-        <li>אחד יוצר משחק ושולח לחברים את הקישור.</li>
-        <li>המארח מסמן על המפה את אזור המשחק ובוחר מי מחפש.</li>
-        <li>המתחבאים רצים להתחבא. המחפשים סופרים עם מסך אדום.</li>
-        <li>המחפשים מקבלים כל כמה דקות עיגול כתום שבו נמצא כל מתחבא, ומד חם-קר.</li>
-        <li>מי שיוצא מהאזור, המיקום שלו נחשף. מצאתם מישהו? לוחצים "מצאתי".</li>
-      </ol>
-      <span class="muted">צריך לאשר גישה למיקום ולהשאיר את המסך פתוח בזמן המשחק.</span>
+    <button class="main w" id="btnCreate">🎮 משחק חדש</button>
+    <div class="or" id="orRow">או יש לך קוד?</div>
+    <div class="joinrow" id="joinRow">
+      <input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="קוד">
+      <button id="btnJoin">הצטרף</button>
     </div>
+    <p class="err" id="homeErr"></p>
+
+    <details>
+      <summary>איך משחקים?</summary>
+      <ul class="steps">
+        <li><i>🎮</i>אחד פותח משחק ושולח לחברים</li>
+        <li><i>⭕</i>מסמנים על המפה את אזור המשחק</li>
+        <li><i>🙈</i>המתחבאים רצים. המחפש סופר</li>
+        <li><i>🟠</i>כל כמה דקות רואים עיגול איפה המתחבאים</li>
+        <li><i>✋</i>מצאת? לוחצים "מצאתי"</li>
+      </ul>
+    </details>
   </div>
 </section>
 
 <section id="game" class="hide">
   <div id="map"></div>
   <div id="top">
-    <button id="btnMenu" aria-label="תפריט">☰</button>
-    <div class="pill" id="phase"><span id="phaseTxt">לובי</span><span id="timer"></span></div>
+    <button id="btnMenu" class="glass" aria-label="תפריט">☰</button>
+    <div class="glass" id="phase"><span id="phaseTxt">לובי</span><span id="timer"></span></div>
   </div>
   <div id="fabs">
-    <button id="btnMe" aria-label="מרכז אותי">◎</button>
-    <button id="btnArea" aria-label="הצג את כל האזור">⬚</button>
-    <button id="btnNorth" aria-label="צפון למעלה">🧭</button>
-    <button id="btnSat" aria-label="מפת לוויין">🛰</button>
-    <button id="btnMute" aria-label="צלילים">🔊</button>
+    <button id="btnMe" class="glass" aria-label="מרכז אותי">◎</button>
+    <button id="btnArea" class="glass" aria-label="הצג את כל האזור">⭕</button>
+    <button id="btnNorth" class="glass hide" aria-label="צפון למעלה">🧭</button>
   </div>
-  <div id="sheet"></div>
+  <div id="sheet"><button id="grab" aria-label="הקטן או הגדל"></button><div id="sheetIn"></div></div>
 </section>
 
 <div id="cover" class="hide">
-  <div style="font-size:22px;font-weight:700">אתה מחפש!</div>
-  <h2>עצום עיניים וספור</h2>
-  <div class="big" id="coverT">0</div>
-  <p style="max-width:320px;opacity:.9">המתחבאים רצים להתחבא. המפה תיפתח כשהזמן ייגמר.</p>
+  <div style="font-size:22px;font-weight:700;opacity:.85">🔎 אתה המחפש</div>
+  <h2>עצום עיניים וספור!</h2>
+  <div class="ring" id="coverT">0</div>
+  <p style="max-width:300px;opacity:.85;margin:0">המפה תיפתח כשהזמן ייגמר</p>
 </div>
+
+<div id="setp" class="hide"><div class="in" id="setIn"></div></div>
 
 <div id="menu" class="hide">
   <div class="in">
-    <div>חדר: <span class="code" id="menuCode" style="font-size:22px"></span></div>
-    <div id="net" class="muted"></div>
-    <button id="btnShare2" class="dark">הזמן חברים</button>
-    <button id="btnLeave" class="red">צא מהמשחק</button>
+    <div class="codebar"><div class="cd"><small>קוד החדר</small><b id="menuCode"></b></div><button id="btnShare2" class="green">📤 הזמן</button></div>
+    <div class="row2"><button id="btnSat">🛰 לוויין</button><button id="btnMute">🔊 צלילים</button></div>
+    <div id="net"></div>
+    <button id="btnLeave" class="red">יציאה מהמשחק</button>
     <button id="btnClose">סגור</button>
   </div>
 </div>
@@ -366,6 +416,7 @@ function initMap(){
   sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' });
   (ls.get('hns_sat') === '1' ? sat : street).addTo(map);
   map.on('dragstart', () => follow = false);
+  map.on('rotate', () => { const b = map.getBearing ? map.getBearing() : 0; const n = ((b + 180) % 360 + 360) % 360 - 180; $('btnNorth').classList.toggle('hide', Math.abs(n) < 3); });
   map.on('click', e => {
     if (amHost() && S.phase === 'lobby') { S.area = { lat: e.latlng.lat, lng: e.latlng.lng, r: S.area?.r || 250 }; publishState(); }
   });
@@ -444,141 +495,148 @@ const inApp = !!window.App;
 const inviteUrl = () => (inApp ? WEB : location.origin + location.pathname) + '#' + code;
 const inviteText = () => 'בואו לשחק מחבואים על המפה! קוד החדר: ' + code + '\n' + inviteUrl();
 
-let lastSheet = '', sure = null, sureUntil = 0;
+let lastSheet = '', lastSet = '', sure = null, sureUntil = 0, setOpen = false;
 const sureTxt = (id, t) => sure === id && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : t;
-function setSheet(html){ if (html !== lastSheet) { $('sheet').innerHTML = html; lastSheet = html; } }
+function setSheet(html){ if (html !== lastSheet) { $('sheetIn').innerHTML = html; lastSheet = html; } }
 function onState(){
   if (!S) return;
-  if (!S.players[ME.id] && S.phase !== 'lobby' && !amHost()) { /* late joiner: host will add */ }
   if (lastSeenPhase !== S.phase) {
-    if (lastSeenPhase && S.phase === 'hide') { buzz([200, 100, 200]); beep(523, .2); toast(myRole() === 'seeker' ? 'ספור! אל תציץ' : 'רוץ להתחבא!'); }
+    if (lastSeenPhase && S.phase === 'hide') { buzz([200, 100, 200]); beep(523, .2); toast(myRole() === 'seeker' ? 'ספור! אל תציץ' : 'רוץ להתחבא!'); setOpen = false; }
     if (lastSeenPhase === 'hide' && S.phase === 'seek') { buzz([400, 100, 400]); beep(660, .3); toast(myRole() === 'seeker' ? 'יוצאים לחפש!' : 'המחפשים יצאו!'); }
     if (S.phase === 'end' && lastSeenPhase) { buzz([300, 100, 300, 100, 600]); beep(784, .2); setTimeout(() => beep(1047, .35), 220); }
     if (S.phase === 'lobby') wasFound = false;
+    if (lastSeenPhase) $('sheet').classList.remove('min');
     lastSeenPhase = S.phase;
   }
   const pg = S.pings && Object.values(S.pings).reduce((m, g) => Math.max(m, g.t), 0);
-  if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); beep(880, .15); toast(S.radar && S.radar.t === pg ? '📡 ' + S.radar.by + ' הפעיל מכ״ם! ' + (myRole() === 'seeker' ? 'אות חדש' : 'המיקום שלך נחשף כעיגול') : myRole() === 'seeker' ? 'אות חדש מהמתחבאים!' : 'המיקום שלך נחשף כעיגול למחפשים'); } lastPingT = pg; }
+  if (S.phase === 'seek' && pg && pg !== lastPingT) { if (lastPingT) { buzz(150); beep(880, .15); toast(S.radar && S.radar.t === pg ? '📡 ' + S.radar.by + ' הפעיל מכ״ם!' : myRole() === 'seeker' ? '🟠 אות חדש!' : '🟠 המחפשים רואים עיגול שלך'); } lastPingT = pg; }
   const me = S.players[ME.id];
   if (me?.found && !wasFound) { wasFound = true; buzz([500, 100, 500]); toast(S.cfg.join ? 'נמצאת! עכשיו אתה מחפש' : 'נמצאת!'); }
   drawArea(); drawPings(); drawPeers(); render();
 }
 
+const tm = s => s >= 100000 ? 'אף פעם' : s < 60 ? s + ' שנ׳' : s % 60 ? (s / 60).toFixed(1).replace('.5', '.5') + ' דק׳' : s / 60 + ' דק׳';
 function settingsHTML(){
   const c = S.cfg, r = S.area?.r || 250;
-  const opt = (v, list) => list.map(([x, l]) => '<option value="' + x + '"' + (x == v ? ' selected' : '') + '>' + l + '</option>').join('');
-  return '<div class="set">' +
-    '<div class="full"><label for="sRad">גודל האזור: ' + r + ' מטר מהמרכז</label><input type="range" id="sRad" min="50" max="1500" step="25" value="' + r + '"' + (S.area ? '' : ' disabled') + '></div>' +
-    '<div><label for="sHide">זמן להתחבא</label><select id="sHide">' + opt(c.hide, [[30,'30 שניות'],[60,'דקה'],[120,'2 דקות'],[180,'3 דקות'],[300,'5 דקות']]) + '</select></div>' +
-    '<div><label for="sSeek">זמן חיפוש</label><select id="sSeek">' + opt(c.seek, [[300,'5 דקות'],[600,'10 דקות'],[900,'15 דקות'],[1200,'20 דקות'],[1800,'30 דקות']]) + '</select></div>' +
-    '<div><label for="sPing">אות כל</label><select id="sPing">' + opt(c.ping, [[45,'45 שניות'],[60,'דקה'],[90,'דקה וחצי'],[120,'2 דקות'],[180,'3 דקות'],[100000,'אף פעם']]) + '</select></div>' +
-    '<div><label for="sFuzz">גודל עיגול האות</label><select id="sFuzz">' + opt(c.fuzz, [[30,'קטן (30 מ׳)'],[60,'בינוני (60 מ׳)'],[100,'גדול (100 מ׳)']]) + '</select></div>' +
-    '<label class="chk full"><input type="checkbox" id="sJoin"' + (c.join ? ' checked' : '') + '>מי שנמצא מצטרף למחפשים</label>' +
-    '<label class="chk full"><input type="checkbox" id="sSee"' + (c.see ? ' checked' : '') + '>מתחבאים רואים את המחפשים על המפה</label>' +
-    '<label class="chk full"><input type="checkbox" id="sHot"' + (c.hot ? ' checked' : '') + '>מד חם-קר למחפשים</label>' +
-    '<label class="chk full"><input type="checkbox" id="sShrink"' + (c.shrink ? ' checked' : '') + '>האזור מתכווץ לאורך החיפוש</label>' +
-    '<label class="chk full"><input type="checkbox" id="sPowers"' + (c.powers ? ' checked' : '') + '>כוחות: מכ״ם למחפש, פיתיון למתחבא (פעם אחת)</label>' +
-    '</div>';
+  const seg = (label, k, list) => '<div class="fld"><div class="lb">' + label + '</div><div class="seg">' + list.map(v => '<button data-cfg="' + k + '" data-v="' + v[0] + '"' + (c[k] == v[0] ? ' class="on"' : '') + '>' + v[1] + '</button>').join('') + '</div></div>';
+  const tog = (k, label) => '<button class="tg' + (c[k] ? ' on' : '') + '" data-tog="' + k + '"><span>' + label + '</span><i></i></button>';
+  return '<h2>⚙️ הגדרות</h2>' +
+    '<div class="fld"><div class="lb"><span>⭕ גודל האזור</span><span id="radV">' + r + ' מ׳</span></div>' + (S.area ? '<input type="range" id="sRad" min="50" max="1500" step="25" value="' + r + '">' : '<p class="mut" style="margin:0">קודם סמן אזור על המפה</p>') + '</div>' +
+    seg('🙈 זמן להתחבא', 'hide', [[30,'30 שנ׳'],[60,'1 דק׳'],[120,'2 דק׳'],[180,'3 דק׳'],[300,'5 דק׳']]) +
+    seg('🔎 זמן חיפוש', 'seek', [[300,'5'],[600,'10'],[900,'15'],[1200,'20'],[1800,'30']]).replace('זמן חיפוש', 'זמן חיפוש (דקות)') +
+    seg('🟠 אות כל', 'ping', [[45,'45 שנ׳'],[60,'1 דק׳'],[90,'1.5'],[120,'2 דק׳'],[100000,'אף פעם']]) +
+    seg('גודל העיגול', 'fuzz', [[30,'קטן'],[60,'בינוני'],[100,'גדול']]) +
+    tog('join', '🔁 מי שנמצא הופך למחפש') + tog('see', '👀 מתחבאים רואים את המחפשים') + tog('hot', '🌡 מד חם-קר למחפשים') +
+    tog('shrink', '📉 האזור מתכווץ') + tog('powers', '✨ כוחות: מכ״ם ופיתיון') +
+    '<button class="main w" data-act="closeSettings" style="margin-top:8px">שמור</button>';
 }
+function renderSettings(){
+  const show = setOpen && S && amHost() && S.phase === 'lobby';
+  $('setp').classList.toggle('hide', !show);
+  if (!show) { lastSet = ''; return; }
+  const h = settingsHTML(); if (h !== lastSet) { $('setIn').innerHTML = h; lastSet = h; }
+}
+const roleOf = p => p.found ? 'f' : p.oob ? 'o' : p.role === 'seeker' ? 's' : 'h';
 function playerList(withControls){
   const ids = Object.keys(S.players).sort((a, b) => (S.players[a].role > S.players[b].role ? 1 : -1));
   return '<ul class="plist">' + ids.map(id => {
-    const p = S.players[id];
-    const ctl = withControls ? '<button data-role="' + id + '">' + (p.role === 'seeker' ? 'הפוך למתחבא' : 'הפוך למחפש') + '</button>' + (id !== ME.id ? '<button data-kick="' + id + '" aria-label="הוצא">✕</button>' : '') : '';
-    return '<li><span class="dot" style="background:' + (online(id) ? '#1fa774' : '#aab') + '" title="' + (online(id) ? 'מחובר' : 'לא מחובר') + '"></span><span class="nm">' + esc(p.name) + (id === ME.id ? ' (אני)' : '') + (id === S.host ? ' 👑' : '') + '</span>' + roleTag(p) + ctl + '</li>';
+    const p = S.players[id], seek = p.role === 'seeker';
+    const tag = withControls ? '<button class="tag ' + (seek ? 't-s' : 't-h') + '" data-role="' + id + '">' + (seek ? '🔎 מחפש' : '🙈 מתחבא') + ' ⇄</button>' : roleTag(p);
+    return '<li' + (online(id) ? '' : ' class="off"') + '><span class="av ' + roleOf(p) + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + (id === ME.id ? ' (אני)' : '') + (id === S.host ? ' 👑' : '') + '</span>' + tag +
+      (withControls && id !== ME.id ? '<button class="x" data-kick="' + id + '" aria-label="הוצא">✕</button>' : '') + '</li>';
   }).join('') + '</ul>';
 }
-
 function scoreHTML(){
   const sc = S.score || {}, ids = Object.keys(sc).filter(id => S.players[id]).sort((a, b) => sc[b] - sc[a]);
   if (!ids.length) return '';
-  return '<p style="margin:12px 0 4px"><b>טבלת נקודות</b></p><ul class="plist">' + ids.map((id, i) => '<li><span class="nm">' + (i === 0 ? '🏆 ' : '') + esc(S.players[id].name) + '</span><b>' + sc[id] + '</b></li>').join('') + '</ul>';
+  return '<div class="sec">🏆 נקודות</div><ul class="plist">' + ids.map((id, i) => '<li><span class="av ' + (i === 0 ? 'o' : '') + '">' + (i + 1) + '</span><span class="nm">' + esc(S.players[id].name) + '</span><b style="font-size:22px;padding:0 8px">' + sc[id] + '</b></li>').join('') + '</ul>';
 }
+const hero = (ic, cls, title, sub, big) => '<div class="hero"><div class="ic ' + cls + '">' + ic + '</div><div><h2>' + title + '</h2>' + (sub ? '<div class="mut">' + sub + '</div>' : '') + '</div>' + (big ? '<div class="big">' + big + '</div>' : '') + '</div>';
 function render(){
-  if (!S) { setSheet('<h2>מתחבר לחדר ' + esc(code) + '…</h2><p class="muted">' + (Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק שהקוד נכון ושהמארח עדיין במשחק.' : 'רגע…') + '</p><button data-act="exit" style="width:100%">יציאה</button>'); return; }
+  renderSettings();
+  if (!S) { setSheet(hero('📡', '', 'מתחבר לחדר ' + esc(code), Date.now() - joinedAt > 8000 ? 'לא מוצא את החדר. בדוק את הקוד, ושהמארח עדיין בפנים.' : 'רגע…') + '<button data-act="exit" class="w">יציאה</button>'); return; }
   const now = Date.now(), me = S.players[ME.id], role = myRole();
-  // top bar
-  const ph = { lobby: 'לובי', hide: 'מתחבאים', seek: 'מחפשים', end: 'סוף המשחק' }[S.phase];
-  $('phaseTxt').textContent = ph + (S.phase !== 'lobby' && S.phase !== 'end' ? (role === 'seeker' ? ' · אתה מחפש' : ' · אתה מתחבא') : '');
+  const ph = S.phase === 'lobby' ? '🏠 חדר ' + code : S.phase === 'end' ? '🏁 סוף המשחק' : role === 'seeker' ? '🔎 אתה מחפש' : '🙈 אתה מתחבא';
+  $('phaseTxt').textContent = ph;
   $('timer').textContent = S.phase === 'hide' ? fmt(S.hideEnd - now) : S.phase === 'seek' ? fmt(S.seekEnd - now) : '';
-  $('phase').style.background = S.phase === 'seek' ? (role === 'seeker' ? 'var(--seek)' : 'var(--hid)') : S.phase === 'hide' ? 'var(--acc)' : 'var(--brand)';
+  $('phase').style.background = S.phase === 'seek' || S.phase === 'hide' ? (role === 'seeker' ? 'rgba(225,29,72,.95)' : 'rgba(22,163,74,.95)') : '';
   $('menuCode').textContent = code;
-  // seeker cover during hiding
   const cover = S.phase === 'hide' && role === 'seeker';
   $('cover').classList.toggle('hide', !cover);
   if (cover) $('coverT').textContent = Math.max(0, Math.ceil((S.hideEnd - now) / 1000));
 
   let h = '';
   if (!me) {
-    h = '<h2>מצטרף…</h2><p class="muted">מחכה שהמארח יכניס אותך למשחק.</p>';
+    h = hero('⏳', '', 'מצטרף…', 'מחכה שהמארח יכניס אותך');
   } else if (S.phase === 'lobby') {
-    const shareBtns = '<div class="share"><button class="dark" data-act="share">שתף קישור</button><button data-act="copy">העתק</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText()) + '">וואטסאפ</a></div>';
+    const codebar = '<div class="codebar"><div class="cd"><small>קוד החדר</small><b>' + esc(code) + '</b></div><button class="green" data-act="share">📤 הזמן</button><a class="wa" target="_blank" rel="noopener" aria-label="וואטסאפ" href="https://wa.me/?text=' + encodeURIComponent(inviteText()) + '">💬</a></div>';
+    const sum = '<div class="stats"><span>🙈 <b>' + tm(S.cfg.hide) + '</b></span><span>🔎 <b>' + tm(S.cfg.seek) + '</b></span><span>⭕ <b>' + (S.area ? S.area.r + ' מ׳' : 'אין אזור') + '</b></span>' + (S.cfg.powers ? '<span>✨ כוחות</span>' : '') + '</div>';
+    const n = Object.keys(S.players).length;
     if (amHost()) {
-      const nS = Object.values(S.players).filter(p => p.role === 'seeker').length, nH = Object.values(S.players).length - nS;
-      const why = !S.area ? 'סמן את אזור המשחק בלחיצה על המפה' : !nS ? 'צריך לפחות מחפש אחד' : !nH ? 'צריך לפחות מתחבא אחד' : '';
-      h = '<h2>קוד החדר: <span class="code">' + esc(code) + '</span></h2>' + shareBtns +
-        '<p>' + (S.area ? 'לחץ על המפה כדי להזיז את מרכז האזור.' : '<b>לחץ על המפה במקום שבו יהיה מרכז האזור.</b>') + (pos ? '' : ' <span class="muted">מחכה למיקום GPS…</span>') + '</p>' +
-        (pos ? '<button data-act="areaHere" style="width:100%">מרכז האזור = איפה שאני עומד</button>' : '') +
-        settingsHTML() +
-        '<div class="row" style="align-items:center"><b>שחקנים (' + Object.keys(S.players).length + ')</b><button data-act="rand" style="flex:0 1 auto">בחר מחפש באקראי</button></div>' + playerList(true) +
-        '<button class="main" data-act="start" style="width:100%"' + (why ? ' disabled' : '') + '>התחל משחק!</button>' + (why ? '<p class="muted" style="text-align:center">' + why + '</p>' : '') + scoreHTML() + '<button data-act="exit" style="width:100%;margin-top:10px">יציאה מהחדר</button>';
+      const nS = Object.values(S.players).filter(p => p.role === 'seeker').length, nH = n - nS;
+      const why = !S.area ? '' : !nS ? 'צריך מחפש אחד לפחות' : !nH ? (n < 2 ? 'מחכים לחברים… שלח להם את הקוד' : 'צריך מתחבא אחד לפחות') : '';
+      h = codebar +
+        (S.area ? '' : '<div class="step"><p>⭕ לחץ על המפה כדי לסמן את אזור המשחק</p>' + (pos ? '<button data-act="areaHere">📍 כאן</button>' : '') + '</div>') +
+        sum + '<button data-act="settings" class="w" style="margin-bottom:4px">⚙️ הגדרות</button>' +
+        '<div class="sec"><span>שחקנים (' + n + ')</span><button data-act="rand">🎲 מחפש אקראי</button></div>' + playerList(true) +
+        '<button class="main w" data-act="start"' + (!S.area || why ? ' disabled' : '') + '>▶ התחל משחק</button>' + (why ? '<p class="mut" style="text-align:center;margin:8px 0 0">' + why + '</p>' : '') +
+        scoreHTML() + '<button class="ghost w" data-act="exit">יציאה מהחדר</button>';
     } else {
-      h = '<h2>מחכים שהמארח יתחיל</h2><p>אתה ' + (me.role === 'seeker' ? '<b style="color:var(--seek)">מחפש</b>' : '<b style="color:var(--hid)">מתחבא</b>') + '. הקוד: <span class="code" style="font-size:20px">' + esc(code) + '</span></p>' + shareBtns +
-        '<p class="muted">זמן להתחבא ' + fmt(S.cfg.hide * 1000) + ' · זמן חיפוש ' + fmt(S.cfg.seek * 1000) + (S.area ? ' · אזור ' + S.area.r + ' מ׳' : ' · המארח עוד לא סימן אזור') + '</p>' + playerList(false) + scoreHTML() + '<button data-act="exit" style="width:100%;margin-top:10px">יציאה מהחדר</button>';
+      h = hero(me.role === 'seeker' ? '🔎' : '🙈', me.role === 'seeker' ? 's' : 'h', 'אתה ' + (me.role === 'seeker' ? 'מחפש' : 'מתחבא'), 'מחכים שהמארח יתחיל') +
+        codebar + sum + '<div class="sec"><span>שחקנים (' + n + ')</span></div>' + playerList(false) + scoreHTML() + '<button class="ghost w" data-act="exit">יציאה מהחדר</button>';
     }
   } else if (S.phase === 'hide') {
-    const inA = inside(pos);
-    h = role === 'seeker' ? '<h2>סופרים…</h2>' :
-      '<h2>רוץ להתחבא!</h2><div class="big">' + fmt(S.hideEnd - now) + '</div>' + (inA ? '<p>תישאר בתוך העיגול הכתום. אחרי שהזמן ייגמר, כל ' + fmt(S.cfg.ping * 1000) + ' דקות המחפשים יקבלו עיגול שבו אתה נמצא.</p>' : '<div class="warn">אתה מחוץ לאזור המשחק! תחזור פנימה</div>');
+    h = role === 'seeker' ? hero('🔎', 's', 'סופרים…', '') :
+      hero('🙈', 'h', 'רוץ להתחבא!', 'תישאר בתוך העיגול הכתום', fmt(S.hideEnd - now)) + (inside(pos) ? '' : '<div class="warn">⚠️ אתה מחוץ לאזור! תחזור פנימה</div>');
   } else if (S.phase === 'seek') {
     const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
     const left = hiders.filter(([, p]) => !p.found).length;
-    const nextPing = S.cfg.ping < 100000 ? 'אות הבא בעוד ' + fmt(S.nextPing - now) : '';
+    const nextPing = S.cfg.ping < 100000 ? '<span>🟠 אות בעוד <b>' + fmt(S.nextPing - now) + '</b></span>' : '';
+    const shrink = S.cfg.shrink ? '<span>📉 אזור <b>' + areaR() + ' מ׳</b></span>' : '';
     if (role === 'seeker') {
       let meter = '';
       if (S.cfg.hot && pos) {
         let d = Infinity; for (const [id, p] of hiders) { if (p.found) continue; const q = posOf(id); if (q) d = Math.min(d, dist(pos, q)); }
         if (d < Infinity) {
-          const [w, c] = d < 20 ? ['רותח!!', '#e5383b'] : d < 50 ? ['חם', '#ff6b2c'] : d < 100 ? ['פושר', '#ff9f1c'] : d < 200 ? ['קר', '#4cc9f0'] : ['קפוא', '#4895ef'];
+          const [w, c] = d < 20 ? ['🔥 רותח', '#f43f5e'] : d < 50 ? ['חם', '#ff7a2f'] : d < 100 ? ['פושר', '#ffb020'] : d < 200 ? ['קר', '#4cc9f0'] : ['🧊 קפוא', '#60a5fa'];
           meter = '<div class="meter"><b style="color:' + c + '">' + w + '</b><div class="bar"><i style="width:' + Math.max(6, Math.min(100, 100 - d / 3)) + '%"></i></div></div>';
         }
       }
-      const radarBtn = S.cfg.powers ? (S.used?.['r' + ME.id] ? '<p class="muted">📡 השתמשת במכ״ם</p>' : '<button class="dark" data-act="radar" style="width:100%">📡 מכ״ם: אות עכשיו (פעם אחת)</button>') : '';
-      let nearPing = ''; if (pos) { let d = Infinity; for (const k in S.pings) { const g = S.pings[k], p = S.players[g.of || k]; if (p && !p.found) d = Math.min(d, dist(pos, g)); } if (d < Infinity) nearPing = ' · העיגול הכי קרוב: ' + Math.round(d) + ' מ׳'; }
-      h = '<h2>חפש! נשארו ' + left + ' מתחבאים</h2><p class="muted">' + nextPing + nearPing + (S.cfg.shrink ? ' · האזור מתכווץ (' + areaR() + ' מ׳)' : '') + '</p>' + meter + radarBtn +
-        '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + roleTag(p) + (p.found ? '' : '<button class="red" data-found="' + id + '">' + sureTxt(id, 'מצאתי!') + '</button>') + '</li>').join('') + '</ul>';
+      let nearPing = ''; if (pos) { let d = Infinity; for (const k in S.pings) { const g = S.pings[k], p = S.players[g.of || k]; if (p && !p.found) d = Math.min(d, dist(pos, g)); } if (d < Infinity) nearPing = '<span>📍 עיגול קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; }
+      const radar = !S.cfg.powers ? '' : S.used?.['r' + ME.id] ? '<p class="used">📡 השתמשת במכ״ם</p>' : '<button class="power" data-act="radar"><i>📡</i><span>' + (sure === 'radar' && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : 'מכ״ם') + '<small>אות עכשיו. פעם אחת</small></span></button>';
+      h = hero('🔎', 's', 'חפש!', 'נשארו ' + left + ' מתחבאים') + '<div class="stats">' + nextPing + nearPing + shrink + '</div>' + meter + radar +
+        '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="av ' + roleOf(p) + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + '</span>' + (p.found ? roleTag(p) : (p.oob ? roleTag(p) : '') + '<button class="red" data-found="' + id + '">' + sureTxt(id, '✋ מצאתי') + '</button>') + '</li>').join('') + '</ul>';
     } else {
-      const inA = inside(pos);
       let near = '';
-      if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<p>המחפש הכי קרוב: <b>' + Math.round(d) + ' מטר</b></p>'; }
-      h = '<h2>אל תיתפס!</h2>' + (inA ? '' : '<div class="warn">אתה מחוץ לאזור! אם לא תחזור תוך כמה שניות, המחפשים יראו בדיוק איפה אתה</div>') +
-        '<p>' + nextPing + '. בזמן האות המחפשים רואים עיגול שבו אתה נמצא.</p>' + near +
-        (S.cfg.shrink ? '<p class="muted">האזור מתכווץ! עכשיו ' + areaR() + ' מ׳ מהמרכז</p>' : '') +
-        (S.cfg.powers ? (S.used?.['d' + ME.id] ? '<p class="muted">🎭 השתמשת בפיתיון</p>' : '<button class="dark" data-act="decoy" style="width:100%;margin-bottom:8px">🎭 פיתיון: אות מזויף במקום אחר (פעם אחת)</button>') : '') +
-        '<p class="muted">נשארו ' + left + ' מתחבאים</p><button class="red" data-found="' + ME.id + '" style="width:100%">' + sureTxt(ME.id, 'מצאו אותי') + '</button>';
+      if (pos) { let d = Infinity; for (const id in S.players) { const p = S.players[id]; if (p.role === 'seeker' || (p.found && S.cfg.join)) { const q = posOf(id); if (q && id !== ME.id) d = Math.min(d, dist(pos, q)); } } if (d < Infinity) near = '<span>🔎 מחפש קרוב <b>' + Math.round(d) + ' מ׳</b></span>'; }
+      const decoy = !S.cfg.powers ? '' : S.used?.['d' + ME.id] ? '<p class="used">🎭 השתמשת בפיתיון</p>' : '<button class="power" data-act="decoy"><i>🎭</i><span>' + (sure === 'decoy' && Date.now() < sureUntil ? 'בטוח? לחץ שוב' : 'פיתיון') + '<small>אות מזויף במקום אחר. פעם אחת</small></span></button>';
+      h = hero('🙈', 'h', 'אל תיתפס!', 'נשארו ' + left + ' מתחבאים') + (inside(pos) ? '' : '<div class="warn">⚠️ אתה מחוץ לאזור! עוד רגע יראו אותך</div>') +
+        '<div class="stats">' + nextPing + near + shrink + '</div>' + decoy +
+        '<button class="ghost w" data-found="' + ME.id + '" style="color:#ff8a9b">' + sureTxt(ME.id, 'מצאו אותי') + '</button>';
     }
   } else if (S.phase === 'end') {
     const hiders = Object.entries(S.players).filter(([, p]) => p.role === 'hider');
-    h = '<h2>' + (S.winner === 'seekers' ? 'המחפשים ניצחו! מצאו את כולם' : 'המתחבאים ניצחו! הזמן נגמר') + '</h2>' +
-      '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="nm">' + esc(p.name) + '</span>' + (p.found ? '<span class="muted">נמצא אחרי ' + fmt(p.foundAt) + (S.players[p.foundBy] && p.foundBy !== id ? ' ע״י ' + esc(S.players[p.foundBy].name) : '') + '</span>' : '<span class="tag t-h">שרד!</span>') + '</li>').join('') + '</ul>' + scoreHTML() +
-      (amHost() ? '<button class="main" data-act="again" style="width:100%">משחק נוסף</button>' : '<p class="muted">המארח יכול להתחיל משחק נוסף.</p>');
+    const sw = S.winner === 'seekers';
+    h = '<div class="win"><div class="e">' + (sw ? '🔎🏆' : '🙈🏆') + '</div><h2>' + (sw ? 'המחפשים ניצחו!' : 'המתחבאים ניצחו!') + '</h2><div class="mut">' + (sw ? 'מצאו את כולם' : 'הזמן נגמר') + '</div></div>' +
+      '<ul class="plist">' + hiders.map(([id, p]) => '<li><span class="av ' + (p.found ? 'f' : 'h') + '">' + esc((p.name || '?').slice(0, 1)) + '</span><span class="nm">' + esc(p.name) + '</span>' + (p.found ? '<span class="mut">נמצא אחרי ' + fmt(p.foundAt) + '</span>' : '<span class="tag t-h">שרד!</span>') + '</li>').join('') + '</ul>' + scoreHTML() +
+      (amHost() ? '<button class="main w" data-act="again">🔁 עוד משחק</button>' : '<p class="mut" style="text-align:center">המארח יכול להתחיל עוד משחק</p>');
   }
   setSheet(h);
 }
 
 /* ---------- sheet events (delegated so re-rendering never loses handlers) ---------- */
+$('grab').onclick = () => $('sheet').classList.toggle('min');
 $('sheet').addEventListener('click', e => {
-  const b = e.target.closest('button,a'); if (!b) return;
+  const b = e.target.closest('button,a'); if (!b || b.id === 'grab') return;
   const d = b.dataset;
   if (d.act === 'share') share();
-  if (d.act === 'copy') copy();
   if (d.act === 'exit') { leaveRoom(); return; }
   if (!S) return;
   if (d.act === 'radar' || d.act === 'decoy') {
-    if (sure !== d.act || Date.now() > sureUntil) { sure = d.act; sureUntil = Date.now() + 4000; b.textContent = 'בטוח? לחץ שוב'; return; }
+    if (sure !== d.act || Date.now() > sureUntil) { sure = d.act; sureUntil = Date.now() + 4000; render(); return; }
     sure = null; const a = { type: d.act, by: ME.id };
     if (amHost()) hostAction(a); else pub('/a', a);
-    toast(d.act === 'radar' ? '📡 מכ״ם הופעל!' : '🎭 פיתיון נשלח למחפשים'); return;
+    toast(d.act === 'radar' ? '📡 מכ״ם הופעל!' : '🎭 פיתיון נשלח'); render(); return;
   }
   if (d.found) {
     const p = S.players[d.found]; if (!p) return;
@@ -586,28 +644,31 @@ $('sheet').addEventListener('click', e => {
     sure = null;
     const a = { type: 'found', target: d.found, by: ME.id };
     if (amHost()) hostAction(a); else pub('/a', a);
-    toast(d.found === ME.id ? 'דיווחת שמצאו אותך' : 'מעולה! ' + p.name + ' נמצא');
+    toast(d.found === ME.id ? 'דיווחת שמצאו אותך' : '✋ ' + p.name + ' נמצא!');
   }
   if (!amHost()) return;
   if (d.role) { const p = S.players[d.role]; if (p) { p.role = p.role === 'seeker' ? 'hider' : 'seeker'; publishState(); } }
   if (d.kick) { delete S.players[d.kick]; publishState(); }
+  if (d.act === 'settings') { setOpen = true; render(); }
   if (d.act === 'areaHere' && pos) { S.area = { lat: pos.lat, lng: pos.lng, r: S.area?.r || 250 }; publishState(); fitArea(); }
-  if (d.act === 'rand') { const ids = Object.keys(S.players); const pick = ids[Math.floor(Math.random() * ids.length)]; ids.forEach(id => S.players[id].role = id === pick ? 'seeker' : 'hider'); publishState(); toast(S.players[pick].name + ' מחפש!'); }
+  if (d.act === 'rand') { const ids = Object.keys(S.players); const pick = ids[Math.floor(Math.random() * ids.length)]; ids.forEach(id => S.players[id].role = id === pick ? 'seeker' : 'hider'); publishState(); toast('🎲 ' + S.players[pick].name + ' מחפש!'); }
   if (d.act === 'start') {
     for (const p of Object.values(S.players)) { delete p.found; delete p.foundAt; delete p.foundBy; delete p.oob; delete p.oobT; }
     S.pings = {}; S.used = {}; S.radar = null; S.radarBy = null; S.winner = null; S.phase = 'hide'; S.hideEnd = Date.now() + S.cfg.hide * 1000; publishState(); keepAwake();
   }
   if (d.act === 'again') { S.phase = 'lobby'; S.pings = {}; publishState(); }
 });
-$('sheet').addEventListener('change', e => {
-  if (!amHost()) return; const t = e.target, c = S.cfg;
-  const map_ = { sHide: 'hide', sSeek: 'seek', sPing: 'ping', sFuzz: 'fuzz' };
-  if (map_[t.id]) c[map_[t.id]] = +t.value;
-  if (t.id === 'sShrink') c.shrink = t.checked; if (t.id === 'sPowers') c.powers = t.checked; if (t.id === 'sJoin') c.join = t.checked; if (t.id === 'sSee') c.see = t.checked; if (t.id === 'sHot') c.hot = t.checked;
-  if (t.id === 'sRad' && S.area) S.area.r = +t.value;
-  publishState(); if (t.id === 'sRad') fitArea();
+$('setp').addEventListener('click', e => {
+  if (e.target.id === 'setp') { setOpen = false; render(); return; }
+  const b = e.target.closest('button'); if (!b || !S || !amHost()) return;
+  const d = b.dataset, c = S.cfg;
+  if (d.act === 'closeSettings') { setOpen = false; render(); return; }
+  if (d.cfg) c[d.cfg] = +d.v;
+  if (d.tog) c[d.tog] = !c[d.tog];
+  if (d.cfg || d.tog) publishState();
 });
-$('sheet').addEventListener('input', e => { if (e.target.id === 'sRad' && S?.area && areaC) { areaC.setRadius(+e.target.value); e.target.previousElementSibling.textContent = 'גודל האזור: ' + e.target.value + ' מטר מהמרכז'; } });
+$('setp').addEventListener('change', e => { if (e.target.id === 'sRad' && S?.area && amHost()) { S.area.r = +e.target.value; publishState(); fitArea(); } });
+$('setp').addEventListener('input', e => { if (e.target.id === 'sRad' && S?.area && areaC) { areaC.setRadius(+e.target.value); $('radV').textContent = e.target.value + ' מ׳'; } });
 
 function fitArea(){ if (map && areaC) { follow = false; map.fitBounds(areaC.getBounds(), { padding: [30, 30] }); } }
 async function share(){
@@ -619,9 +680,10 @@ async function copy(){ if (inApp) { App.copy(inviteText()); toast('הקישור 
 
 $('btnMe').onclick = () => { follow = true; if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 17)); else toast('מחכה למיקום GPS…'); };
 $('btnArea').onclick = () => { if (areaC) fitArea(); else toast('עדיין אין אזור משחק'); };
-$('btnNorth').onclick = () => { if (map.setBearing) map.setBearing(0); };
-$('btnSat').onclick = () => { const on = map.hasLayer(sat); map.removeLayer(on ? sat : street); (on ? street : sat).addTo(map); ls.set('hns_sat', on ? '0' : '1'); };
-const muteIcon = () => $('btnMute').textContent = ls.get('hns_mute') === '1' ? '🔇' : '🔊'; muteIcon();
+$('btnNorth').onclick = () => { if (map.setBearing) map.setBearing(0); $('btnNorth').classList.add('hide'); };
+$('btnSat').onclick = () => { const on = map.hasLayer(sat); map.removeLayer(on ? sat : street); (on ? street : sat).addTo(map); ls.set('hns_sat', on ? '0' : '1'); satIcon(); };
+const muteIcon = () => $('btnMute').textContent = ls.get('hns_mute') === '1' ? '🔇 צלילים: כבוי' : '🔊 צלילים: דלוק'; muteIcon();
+const satIcon = () => $('btnSat').textContent = ls.get('hns_sat') === '1' ? '🗺 מפה רגילה' : '🛰 לוויין'; satIcon();
 $('btnMute').onclick = () => { ls.set('hns_mute', ls.get('hns_mute') === '1' ? '0' : '1'); muteIcon(); };
 $('btnMenu').onclick = () => $('menu').classList.remove('hide');
 $('btnClose').onclick = () => $('menu').classList.add('hide');
@@ -640,7 +702,8 @@ $('btnLeave').onclick = () => {
 /* ---------- home ---------- */
 $('name').value = ME.name;
 const hashCode = location.hash.replace('#', '').toUpperCase();
-if (/^[A-Z0-9]{6}$/.test(hashCode)) { $('code').value = hashCode; $('btnJoin').textContent = 'הצטרף לחדר'; }
+if (/^[A-Z0-9]{6}$/.test(hashCode)) { $('code').value = hashCode; $('inviteCode').textContent = hashCode; $('inviteBox').classList.remove('hide'); $('btnCreate').className = 'w'; $('orRow').classList.add('hide'); $('joinRow').classList.add('hide'); }
+$('btnJoinInvite').onclick = () => $('btnJoin').click();
 function needName(){ const n = $('name').value.trim(); if (!n) { $('homeErr').textContent = 'כתוב קודם את השם שלך'; $('name').focus(); return null; } ME.name = n.slice(0, 16); ls.set('hns_name', ME.name); return ME.name; }
 async function enter(c, create){
   if (typeof mqtt === 'undefined' || typeof L === 'undefined') { $('homeErr').textContent = 'לא הצלחתי לטעון את המשחק. בדוק חיבור לאינטרנט ורענן.'; return; }
