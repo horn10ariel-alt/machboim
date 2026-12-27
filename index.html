@@ -52,8 +52,8 @@ summary:after{content:"▾";margin-inline-start:auto;opacity:.6}
 .steps li{display:flex;gap:12px;align-items:center}
 .steps i{font-style:normal;font-size:24px;width:42px;height:42px;flex:none;border-radius:12px;background:var(--soft2);display:flex;align-items:center;justify-content:center}
 /* game */
-#game{position:fixed;inset:0;display:flex;flex-direction:column}
-#map{flex:1;background:#cfd8d3}
+#game{position:fixed;inset:0}
+#map{position:absolute;inset:0;background:#cfd8d3}
 #top{position:absolute;z-index:500;top:max(10px,env(safe-area-inset-top));inset-inline:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
 #top>*{pointer-events:auto}
 .glass{background:var(--panel);color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -64,7 +64,7 @@ summary:after{content:"▾";margin-inline-start:auto;opacity:.6}
 #btnMenu{width:52px;min-height:52px;padding:0;border-radius:50%;font-size:22px}
 #fabs{position:absolute;z-index:500;inset-inline-end:10px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);display:flex;flex-direction:column;gap:10px}
 #fabs button{width:50px;min-height:50px;padding:0;border-radius:50%;font-size:22px}
-#sheet{position:relative;z-index:600;background:var(--panel);border-radius:26px 26px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.35);padding:0 16px max(14px,env(safe-area-inset-bottom));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:600;background:var(--panel);border-radius:26px 26px 0 0;box-shadow:0 -8px 26px rgba(0,0,0,.35);padding:0 16px max(14px,env(safe-area-inset-bottom));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #game.full #sheetIn{display:none}
 #game.full #sheet{padding-bottom:max(6px,env(safe-area-inset-bottom))}
 #sheet.drag{transition:none}#sheet{transition:transform .2s;touch-action:pan-y}
@@ -420,20 +420,30 @@ function initMap(){
   (ls.get('hns_sat') === '1' ? sat : street).addTo(map);
   map.on('dragstart', () => follow = false);
   // Keep the map sized to the space the panel leaves, and keep me in the middle of what is visible.
-  if (window.ResizeObserver) new ResizeObserver(() => { map.invalidateSize(); if (follow && pos) map.setView([pos.lat, pos.lng], map.getZoom(), { animate: false }); }).observe($('map'));
+  // The map always fills the screen behind the panel; when the panel changes size, keep me in the middle of the part you can see.
+  if (window.ResizeObserver) new ResizeObserver(() => { map.invalidateSize(); if (follow && pos) centerMe(map.getZoom(), false); }).observe($('sheet'));
   map.on('rotate', () => { const b = map.getBearing ? map.getBearing() : 0; const n = ((b + 180) % 360 + 360) % 360 - 180; $('btnNorth').classList.toggle('hide', Math.abs(n) < 3); });
   map.on('click', e => {
     if (amHost() && S.phase === 'lobby') { S.area = { lat: e.latlng.lat, lng: e.latlng.lng, r: S.area?.r || 250 }; publishState(); }
   });
+}
+// Put me in the middle of the visible map: below the top bar and above the panel.
+function centerMe(z, anim){
+  if (!map || !pos) return;
+  const ll = [pos.lat, pos.lng], H = $('map').offsetHeight, W = $('map').offsetWidth;
+  const top = 70, bottom = $('sheet').offsetHeight;
+  if (z !== map.getZoom()) map.setView(ll, z, { animate: false });
+  const c = map.latLngToContainerPoint(ll), want = L.point(W / 2, top + (H - top - bottom) / 2);
+  const d = c.subtract(want); if (Math.abs(d.x) + Math.abs(d.y) > 1) map.panBy(d, { animate: !!anim });
 }
 const pinIcon = (cls, name) => L.divIcon({ className: '', iconSize: [0, 0], html: '<div class="pin ' + cls + '" style="transform:translate(-50%,-14px)"><i>' + esc((name || '?').slice(0, 1)) + '</i><span>' + esc(name) + '</span></div>' });
 function myRole(){ const p = S?.players[ME.id]; if (!p) return 'seeker'; return p.role === 'seeker' || (p.found && S.cfg.join) ? 'seeker' : 'hider'; }
 function drawMe(){
   if (!map || !pos) return;
   const ll = [pos.lat, pos.lng];
-  if (!meM) { meM = L.marker(ll, { icon: pinIcon('me', 'אני'), zIndexOffset: 1000 }).addTo(map); accC = L.circle(ll, { radius: pos.acc || 10, color: '#2a6df4', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); map.setView(ll, 17); }
+  if (!meM) { meM = L.marker(ll, { icon: pinIcon('me', 'אני'), zIndexOffset: 1000 }).addTo(map); accC = L.circle(ll, { radius: pos.acc || 10, color: '#2a6df4', weight: 1, fillOpacity: .08, interactive: false }).addTo(map); centerMe(17, false); }
   meM.setLatLng(ll); accC.setLatLng(ll).setRadius(Math.min(pos.acc || 10, 200));
-  if (follow) map.panTo(ll, { animate: true });
+  if (follow) centerMe(map.getZoom(), true);
 }
 function visibleFor(id, p){
   if (!S) return false;
@@ -709,7 +719,7 @@ $('setp').addEventListener('click', e => {
 $('setp').addEventListener('change', e => { if (e.target.id === 'sRad' && S?.area && amHost()) { S.area.r = +e.target.value; publishState(); fitArea(); } });
 $('setp').addEventListener('input', e => { if (e.target.id === 'sRad' && S?.area && areaC) { areaC.setRadius(+e.target.value); $('radV').textContent = e.target.value + ' מ׳'; } });
 
-function fitArea(){ if (map && areaC) { follow = false; map.fitBounds(areaC.getBounds(), { padding: [30, 30] }); } }
+function fitArea(){ if (map && areaC) { follow = false; map.fitBounds(areaC.getBounds(), { paddingTopLeft: [30, 80], paddingBottomRight: [30, $('sheet').offsetHeight + 20] }); } }
 async function share(){
   if (inApp) { App.share(inviteText()); return; }
   try { if (navigator.share) { await navigator.share({ title: 'מחבואים על המפה', text: 'בואו לשחק מחבואים! קוד החדר: ' + code, url: inviteUrl() }); return; } } catch(e) { if (e.name === 'AbortError') return; }
@@ -717,7 +727,7 @@ async function share(){
 }
 async function copy(){ if (inApp) { App.copy(inviteText()); toast('הקישור הועתק'); return; } try { await navigator.clipboard.writeText(inviteText()); toast('הקישור הועתק'); } catch(e) { toast(inviteUrl()); } }
 
-$('btnMe').onclick = () => { follow = true; if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 17)); else toast('מחכה למיקום GPS…'); };
+$('btnMe').onclick = () => { follow = true; if (pos) centerMe(Math.max(map.getZoom(), 17), true); else toast('מחכה למיקום GPS…'); };
 $('btnArea').onclick = () => { if (areaC) fitArea(); else toast('עדיין אין אזור משחק'); };
 $('btnNorth').onclick = () => { if (map.setBearing) map.setBearing(0); $('btnNorth').classList.add('hide'); };
 $('btnSat').onclick = () => { const on = map.hasLayer(sat); map.removeLayer(on ? sat : street); (on ? street : sat).addTo(map); ls.set('hns_sat', on ? '0' : '1'); satIcon(); };
